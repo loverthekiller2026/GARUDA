@@ -6,7 +6,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore", env_ignore_empty=True)
     bot_token: str = Field(min_length=20)
     bot_owner_id: int | None = None
-    database_path: str = "/data/garuda.sqlite3"
+    database_path: str = "./data/garuda.sqlite3"
     log_level: str = "INFO"
     # Music plugin: Pyrogram StringSession authentication only.
     pyrogram_api_id: int | None = None
@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     # Same Shruthi API endpoint and query contract used by ShizuMusic.
     shruthi_api_url: str = "https://api01.shrutibots.site"
     shruthi_api_key: str | None = None
-    music_download_dir: str = "/data/music"
+    music_download_dir: str = "./data/music"
     # Official API credentials for SM Feed; secrets are supplied via Railway Variables.
     smfeed_youtube_api_key: str | None = None
     smfeed_instagram_access_token: str | None = None
