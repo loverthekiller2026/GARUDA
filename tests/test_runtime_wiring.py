@@ -10,6 +10,9 @@ def test_runtime_imports_all_plugin_routers():
     # Importing the runtime module imports every registered feature router.
     import garuda.__main__ as runtime
 
+    assert runtime.start_router.name == "private_start"
+    assert runtime.help_router.name == "help_ui"
+    assert runtime.ping_router.name == "ping_ui"
     assert runtime.management_router.name == "management"
     assert runtime.music_router.name == "music"
     assert runtime.vc_management_router.name == "vc_management"
