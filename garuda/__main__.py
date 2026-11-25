@@ -14,6 +14,8 @@ from .plugins.management.handlers import router as management_router
 from .plugins.music import router as music_router
 from .plugins.music import service as music_runtime
 from .plugins.music.service import MusicService
+from .plugins.vc_management import router as vc_management_router, VCGuardService
+from .plugins.vc_management import handlers as vc_management_handlers
 
 
 async def main() -> None:
@@ -29,14 +31,19 @@ async def main() -> None:
     dispatcher.include_router(callbacks_router)
     dispatcher.include_router(management_router)
     dispatcher.include_router(music_router)
+    dispatcher.include_router(vc_management_router)
     register_plugins(dispatcher)
 
     music_runtime.music_service = MusicService(settings)
+    vc_guard_service = VCGuardService(bot, settings.database_path, music_runtime.music_service)
+    vc_management_handlers.vc_guard_service = vc_guard_service
 
     async def on_startup() -> None:
         await music_runtime.music_service.start()
+        await vc_guard_service.start()
 
     async def on_shutdown() -> None:
+        await vc_guard_service.stop()
         await music_runtime.music_service.stop()
 
     dispatcher.startup.register(on_startup)
