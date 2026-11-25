@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from aiogram import Router
-import os
 import aiosqlite
 from aiogram.enums import ChatMemberStatus
 from aiogram.exceptions import TelegramAPIError
@@ -9,12 +8,16 @@ from aiogram.filters import Command
 from aiogram.types import ChatPermissions, Message
 
 router = Router(name="management")
+database_path: str | None = None
 
 
 async def _is_admin(message: Message) -> bool:
     if not message.from_user or message.chat.type == "private":
         return False
-    member = await message.bot.get_chat_member(message.chat.id, message.from_user.id)
+    try:
+        member = await message.bot.get_chat_member(message.chat.id, message.from_user.id)
+    except TelegramAPIError:
+        return False
     return member.status in {ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.CREATOR}
 
 
@@ -175,7 +178,7 @@ async def warn_user(message: Message) -> None:
     if not target:
         await message.reply("ഉപയോഗം: message reply ചെയ്ത് /warn അല്ലെങ്കിൽ /warn USER_ID")
         return
-    db_path = os.getenv("DATABASE_PATH", "/data/garuda.sqlite3")
+    db_path = database_path or "/data/garuda.sqlite3"
     async with aiosqlite.connect(db_path) as db:
         await db.execute("INSERT INTO user_warnings (chat_id, user_id, reason, issued_by) VALUES (?, ?, ?, ?)", (message.chat.id, target, "Manual admin warning", message.from_user.id if message.from_user else None))
         cursor = await db.execute("SELECT COUNT(*) FROM user_warnings WHERE chat_id=? AND user_id=?", (message.chat.id, target))
