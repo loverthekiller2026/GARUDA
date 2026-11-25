@@ -159,9 +159,11 @@ async def uno_create(message: Message) -> None:
         await message.answer("UNO group-ൽ തുടങ്ങുക.")
         return
     players = [{"id": message.from_user.id, "name": message.from_user.full_name}]
-    state = {"players": players}
+    state = {"players": players, "chat_id": message.chat.id}
     game_id = await _store().create(message.chat.id, "uno", state, "waiting")
-    await message.answer(f"🃏 <b>UNO LOBBY</b>\n{html.escape(message.from_user.full_name)} created the game.\n2–6 players join ചെയ്യാം.\nGame ID: <code>{game_id}</code>", reply_markup=_join_keyboard("uno", game_id))
+    sent = await message.answer(f"🃏 <b>UNO LOBBY</b>\n{html.escape(message.from_user.full_name)} created the game.\n2–6 players join ചെയ്യാം.\nGame ID: <code>{game_id}</code>", reply_markup=_join_keyboard("uno", game_id))
+    state["message_id"] = sent.message_id
+    await _store().save(game_id, state, "waiting")
 
 
 @router.message(Command("cards", "blackjack"))
@@ -247,7 +249,11 @@ async def game_start(callback: CallbackQuery) -> None:
         await callback.answer("Ludo started!")
         await _refresh_game(callback, game_id, kind, state)
     elif kind == "uno":
+        chat_id = state.get("chat_id", callback.message.chat.id)
+        message_id = state.get("message_id", callback.message.message_id)
         state = new_uno(state["players"])
+        state["chat_id"] = chat_id
+        state["message_id"] = message_id
         await callback.answer("UNO started!")
         await _refresh_game(callback, game_id, kind, state)
 
@@ -370,14 +376,15 @@ async def uno_hand(callback: CallbackQuery) -> None:
         return
     game = await _store().get(callback.message.chat.id, "uno")
     if not game or game[0] != game_id:
-        await callback.answer("Game not found.")
+        await callback.answer("Game not found.", show_alert=True)
         return
     state = game[1]
     hand = state["hands"].get(str(callback.from_user.id))
     if hand is None:
         await callback.answer("You are not a player.", show_alert=True)
         return
-    rows = [[InlineKeyboardButton(text=card, callback_data=f"games:unoplay:{game_id}:{i}")] for i, card in enumerate(hand)]
+    chat_id = state.get("chat_id", callback.message.chat.id)
+    rows = [[InlineKeyboardButton(text=card, callback_data=f"games:unoplay:{game_id}:{chat_id}:{i}")] for i, card in enumerate(hand)]
     try:
         await callback.bot.send_message(callback.from_user.id, f"🃏 Your UNO hand in group {callback.message.chat.title or callback.message.chat.id}:", reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
         await callback.answer("Your hand sent in DM.")
@@ -385,25 +392,75 @@ async def uno_hand(callback: CallbackQuery) -> None:
         await callback.answer("Start a private chat with GARUDA (/start), then try again.", show_alert=True)
 
 
+async def _update_uno_group(bot, state: dict) -> None:
+    chat_id = state.get("chat_id")
+    message_id = state.get("message_id")
+    if not chat_id or not message_id:
+        return
+    keyboard = None if state.get("winner") else InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🖐 My hand (DM)", callback_data=f"games:unohand:{state['game_id']}")],
+        [InlineKeyboardButton(text="📥 Draw card", callback_data=f"games:unodraw:{state['game_id']}")],
+    ])
+    try:
+        await bot.edit_message_text(_uno_text(state), chat_id=chat_id, message_id=message_id, reply_markup=keyboard)
+    except Exception:
+        log.exception("Could not update UNO group message")
+
+
 @router.callback_query(F.data.startswith("games:unoplay:"))
 async def uno_play_card(callback: CallbackQuery) -> None:
-    _, _, _, game_id, index = callback.data.split(":")
-    if not callback.message:
-        await callback.answer()
-        return
-    game = await _store().get(callback.message.chat.id, "uno")
+    _, _, _, game_id, chat_id, index = callback.data.split(":")
+    game = await _store().get(int(chat_id), "uno")
     if not game or game[0] != game_id:
         await callback.answer("Game not found.", show_alert=True)
         return
     state = game[1]
+    hand = state["hands"].get(str(callback.from_user.id), [])
+    card_index = int(index)
+    if card_index < 0 or card_index >= len(hand):
+        await callback.answer("That card is no longer in your hand.", show_alert=True)
+        return
+    card = hand[card_index]
+    if card.startswith("Wild"):
+        colors = ["Red", "Yellow", "Green", "Blue"]
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text=color, callback_data=f"games:unocolor:{game_id}:{chat_id}:{card_index}:{color}")]
+            for color in colors
+        ])
+        try:
+            await callback.message.answer("Choose the colour for your Wild card:", reply_markup=keyboard)
+            await callback.answer()
+        except Exception:
+            await callback.answer("Could not open colour chooser.", show_alert=True)
+        return
     try:
-        note = uno_play(state, callback.from_user.id, int(index))
+        note = uno_play(state, callback.from_user.id, card_index)
     except ValueError as exc:
         await callback.answer(str(exc), show_alert=True)
         return
     await _store().save(game_id, state, "finished" if state.get("winner") else "active")
     await callback.answer("Card played.")
-    await callback.message.answer(note + "\n" + _uno_text(state))
+    await callback.message.edit_reply_markup(reply_markup=None)
+    await _update_uno_group(callback.bot, {**state, "game_id": game_id})
+
+
+@router.callback_query(F.data.startswith("games:unocolor:"))
+async def uno_choose_color(callback: CallbackQuery) -> None:
+    _, _, _, game_id, chat_id, index, color = callback.data.split(":")
+    game = await _store().get(int(chat_id), "uno")
+    if not game or game[0] != game_id:
+        await callback.answer("Game not found.", show_alert=True)
+        return
+    state = game[1]
+    try:
+        note = uno_play(state, callback.from_user.id, int(index), color)
+    except ValueError as exc:
+        await callback.answer(str(exc), show_alert=True)
+        return
+    await _store().save(game_id, state, "finished" if state.get("winner") else "active")
+    await callback.answer(f"Colour: {color}")
+    await callback.message.edit_reply_markup(reply_markup=None)
+    await _update_uno_group(callback.bot, {**state, "game_id": game_id})
 
 
 @router.callback_query(F.data.startswith("games:unodraw:"))
