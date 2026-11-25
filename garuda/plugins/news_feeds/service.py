@@ -124,11 +124,17 @@ class NewsFeedService:
         if not entries:
             raise ValueError("ഈ RSS feed-ൽ news entries കണ്ടെത്തിയില്ല.")
         async with aiosqlite.connect(self.database_path) as db:
+            cursor = await db.execute(
+                "SELECT value FROM plugin_settings WHERE chat_id=? AND plugin='news_feeds' AND setting='enabled'",
+                (chat_id,),
+            )
+            setting = await cursor.fetchone()
+            enabled = 1 if setting and setting[0] == "true" else 0
             await db.execute(
                 "INSERT INTO news_feeds(chat_id, feed_url, feed_name, last_item_id, enabled) "
-                "VALUES(?, ?, ?, ?, 1) ON CONFLICT(chat_id, feed_url) DO UPDATE SET "
-                "feed_name=excluded.feed_name, enabled=1",
-                (chat_id, url, feed_name, entries[0]["id"]),
+                "VALUES(?, ?, ?, ?, ?) ON CONFLICT(chat_id, feed_url) DO UPDATE SET "
+                "feed_name=excluded.feed_name, enabled=excluded.enabled",
+                (chat_id, url, feed_name, entries[0]["id"], enabled),
             )
             await db.commit()
         return feed_name
@@ -162,6 +168,11 @@ class NewsFeedService:
 
     async def set_enabled(self, chat_id: int, enabled: bool) -> None:
         async with aiosqlite.connect(self.database_path) as db:
+            await db.execute(
+                "INSERT INTO plugin_settings(chat_id, plugin, setting, value) VALUES(?, 'news_feeds', 'enabled', ?) "
+                "ON CONFLICT(chat_id, plugin, setting) DO UPDATE SET value=excluded.value",
+                (chat_id, "true" if enabled else "false"),
+            )
             await db.execute(
                 "UPDATE news_feeds SET enabled=? WHERE chat_id=?",
                 (1 if enabled else 0, chat_id),
