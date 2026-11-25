@@ -61,6 +61,12 @@ class MusicService:
         log.info("GARUDA Music assistant and PyTgCalls started.")
 
     async def stop(self) -> None:
+        tasks = list(self._prefetch_tasks.values())
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+        self._prefetch_tasks.clear()
         if self.calls:
             try:
                 await self.calls.stop()
