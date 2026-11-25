@@ -91,15 +91,15 @@ Create a Railway project from this GitHub repository and deploy from **main**. I
 | Variable | Required | Where to get it / purpose |
 |---|---|---|
 | `BOT_TOKEN` | Yes | Create a bot with Telegram's official **@BotFather** using `/newbot`, then copy its API token. |
-| `BOT_OWNER_ID` | Recommended | Your numeric Telegram user ID. Obtain it from a trusted Telegram ID utility bot and verify the returned ID. |
+| `BOT_OWNER_ID` | Required for Help Desk setup | Your numeric Telegram user ID. Only this owner can set the global support group with `/ticketsetup`. Obtain it from a trusted Telegram ID utility bot and verify the returned ID. |
 | `DATABASE_PATH` | Yes on Railway | Set `/data/garuda.sqlite3`. Attach a Railway Volume mounted at `/data`; without persistent storage SQLite data can be lost when the container is replaced. |
 | `LOG_LEVEL` | Optional | Usually `INFO`; use `DEBUG` only temporarily for troubleshooting. |
 | `CHATBOT_API_URL` | Chat Bot | OpenAI-compatible chat-completions endpoint from your chosen AI provider. |
 | `CHATBOT_API_KEY` | Chat Bot | API key issued by that provider; keep it secret. |
 | `CHATBOT_MODEL` | Chat Bot | Exact model identifier supported by the provider. |
 | `SMFEED_YOUTUBE_API_KEY` | SM Feed | Google Cloud Console: enable YouTube Data API v3 and create an API key. |
-| `SMFEED_INSTAGRAM_ACCESS_TOKEN` | SM Feed | Instagram API with Instagram Login token for a Professional (Business/Creator) account with `instagram_business_basic` permission. |
-| `SMFEED_FACEBOOK_PAGE_ACCESS_TOKEN` | SM Feed | Page access token from a Meta app; reading a Page feed requires `pages_read_engagement` and suitable Page access. |
+| `SMFEED_INSTAGRAM_ACCESS_TOKEN` | SM Feed | Instagram User access token for the connected Professional (Business/Creator) account, with `instagram_business_basic`. This reads media from the authorized account, not arbitrary personal accounts. |
+| `SMFEED_FACEBOOK_PAGE_ACCESS_TOKEN` | SM Feed | Page access token from a Meta app; reading Page-owned feed posts requires `pages_read_engagement`, `pages_read_user_content`, and the required Page task/access. Public Pages you do not manage require Meta's Page Public Content Access feature. |
 | `META_GRAPH_API_VERSION` | SM Feed | Meta Graph API version; default `v27.0`. |
 | `PYROGRAM_API_ID` | Music + VC Guard | Get your own Telegram API ID at **https://my.telegram.org** under API development tools. |
 | `PYROGRAM_API_HASH` | Music + VC Guard | The API hash shown beside the API ID at **https://my.telegram.org**. Treat it as a secret. |
