@@ -115,6 +115,7 @@ async def private_chat(message: Message) -> None:
     if text.lstrip().startswith("/"):
         return UNHANDLED
     await _respond(message, text)
+    return UNHANDLED
 
 
 @router.message(F.chat.type.in_({"group", "supergroup"}), F.text)
@@ -142,3 +143,4 @@ async def group_chat(message: Message) -> None:
     if mentioned and _bot_identity.username:
         prompt = re.sub(rf"@{re.escape(_bot_identity.username)}\b", "", prompt, flags=re.IGNORECASE).strip()
     await _respond(message, prompt)
+    return UNHANDLED
