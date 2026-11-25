@@ -36,9 +36,13 @@ SECTIONS = {
         "AI replies require CHATBOT_API_URL, CHATBOT_API_KEY and CHATBOT_MODEL in Railway."
     ),
     "games": (
-        "🎮 <b>GAMES ARE IN DEVELOPMENT</b>\n━━━━━━━━━━━━━━━━━━━━\n"
-        "Chess, Ludo, UNO and playing-card games are in the approved GARUDA scope.\n"
-        "They are not enabled yet; this section will be updated only after the game flows are implemented and tested."
+        "🎮 <b>GARUDA ARCADE</b>\n━━━━━━━━━━━━━━━━━━━━\n"
+        "<code>/games</code> — show all games\n"
+        "<code>/chess</code> — Chess for two players\n"
+        "<code>/ludo</code> — Ludo for 2–4 players\n"
+        "<code>/uno</code> — UNO for 2–6 players\n"
+        "<code>/cards</code> — Blackjack against the dealer\n\n"
+        "Multiplayer games use Telegram buttons. UNO hands are sent privately by DM; start GARUDA first. Chess promotions currently default to Queen."
     ),
     "news": (
         "🗞 <b>KERALA NEWS FEEDS</b>\n━━━━━━━━━━━━━━━━━━━━\n"
@@ -61,7 +65,7 @@ SECTIONS = {
     "about": (
         "ℹ️ <b>ABOUT GARUDA</b>\n━━━━━━━━━━━━━━━━━━━━\n"
         "GARUDA is a Python Telegram Group Manager Bot built for Railway with SQLite storage.\n\n"
-        "Implemented modules are being integrated and tested. Games and Social Media Feed still need platform-specific implementation.\n"
+        "Implemented modules are being integrated and tested. Games now have interactive Chess, Ludo, UNO and Blackjack sessions; SM Feed requires the user's chosen platforms and official API credentials.\n"
         "Repository: <a href=\"https://github.com/loverthekiller2026/GARUDA\">GARUDA on GitHub</a>"
     ),
 }
