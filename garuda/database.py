@@ -23,6 +23,13 @@ CREATE TABLE IF NOT EXISTS global_bans (
   issued_by INTEGER,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS global_ban_applied (
+  user_id INTEGER NOT NULL,
+  chat_id INTEGER NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY(user_id, chat_id)
+);
+CREATE INDEX IF NOT EXISTS idx_global_ban_applied_user ON global_ban_applied(user_id);
 CREATE TABLE IF NOT EXISTS trusted_domains (
   chat_id INTEGER NOT NULL,
   domain TEXT NOT NULL,
