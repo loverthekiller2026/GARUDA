@@ -3,6 +3,7 @@ from __future__ import annotations
 import aiosqlite
 from aiogram import F, Router
 from aiogram.enums import ChatMemberStatus
+from aiogram.dispatcher.event.bases import UNHANDLED
 from aiogram.filters import Command
 from aiogram.types import Message
 
@@ -133,18 +134,18 @@ async def list_bad_words(message: Message) -> None:
 
 
 @router.message(F.text | F.caption)
-async def moderate_message(message: Message) -> None:
+async def moderate_message(message: Message):
     if not database_path or message.chat.type not in {"group", "supergroup"}:
-        return
+        return UNHANDLED
     text = message.text or message.caption or ""
     if not text or text.lstrip().startswith("/") or not message.from_user:
-        return
+        return UNHANDLED
     try:
         member = await message.bot.get_chat_member(message.chat.id, message.from_user.id)
     except Exception:
-        return
+        return UNHANDLED
     if member.status in {ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.CREATOR}:
-        return
+        return UNHANDLED
 
     async with aiosqlite.connect(database_path) as db:
         cursor = await db.execute(
@@ -153,7 +154,7 @@ async def moderate_message(message: Message) -> None:
         )
         enabled_row = await cursor.fetchone()
         if not enabled_row or enabled_row[0] != "true":
-            return
+            return UNHANDLED
         cursor = await db.execute(
             "SELECT word FROM blocked_words WHERE chat_id=?",
             (message.chat.id,),
@@ -162,11 +163,11 @@ async def moderate_message(message: Message) -> None:
     words = [str(row[0]) for row in rows]
     matched = contains_blocked_word(text, words)
     if not matched:
-        return
+        return UNHANDLED
     try:
         await message.delete()
     except Exception:
-        return
+        return UNHANDLED
     await message.bot.send_message(
         message.chat.id,
         f"🧹 Message നീക്കി — blocked language ഉപയോഗിക്കരുത്. User ID: <code>{message.from_user.id}</code>",
