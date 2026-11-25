@@ -27,7 +27,7 @@ GARUDA is an advanced Telegram Group Management and Voice Chat Player Bot, desig
 
 <p align="center">  
 🚀 Core Capabilities
-
+<br>
 🛡️ Smart Group Protection
 
 👥 Advanced Group Management
@@ -45,7 +45,7 @@ GARUDA is an advanced Telegram Group Management and Voice Chat Player Bot, desig
 🔥 Advanced Plugin Architecture
 
 👑 Development Team
-
+</br>
 Built and Managed by GPT and Team PANDAVAAS
 </p>
 
