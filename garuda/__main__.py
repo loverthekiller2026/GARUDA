@@ -30,6 +30,8 @@ from .plugins.chatbot import router as chatbot_router, ChatbotService
 from .plugins.chatbot import handlers as chatbot_handlers
 from .plugins.news_feeds import router as news_feeds_router, NewsFeedService
 from .plugins.news_feeds import handlers as news_feeds_handlers
+from .plugins.group_intelligence import router as group_intelligence_router
+from .plugins.group_intelligence import handlers as group_intelligence_handlers
 
 
 async def main() -> None:
@@ -53,6 +55,7 @@ async def main() -> None:
     dispatcher.include_router(inactive_members_router)
     dispatcher.include_router(chatbot_router)
     dispatcher.include_router(news_feeds_router)
+    dispatcher.include_router(group_intelligence_router)
     register_plugins(dispatcher)
 
     music_runtime.music_service = MusicService(settings)
@@ -68,6 +71,7 @@ async def main() -> None:
     chatbot_handlers.chatbot_service = ChatbotService(settings, settings.database_path)
     news_service = NewsFeedService(bot, settings.database_path)
     news_feeds_handlers.news_service = news_service
+    group_intelligence_handlers.database_path = settings.database_path
 
     async def on_startup() -> None:
         try:
