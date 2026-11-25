@@ -94,6 +94,13 @@ CREATE TABLE IF NOT EXISTS help_ticket_messages (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY(ticket_id) REFERENCES help_tickets(ticket_id)
 );
+CREATE TABLE IF NOT EXISTS smart_poll_results (
+  poll_id TEXT PRIMARY KEY,
+  total_voters INTEGER NOT NULL DEFAULT 0,
+  options_json TEXT NOT NULL DEFAULT '[]',
+  is_closed INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS smart_polls (
   poll_id TEXT PRIMARY KEY,
   chat_id INTEGER NOT NULL,
