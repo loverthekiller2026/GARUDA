@@ -1,4 +1,4 @@
-![GARUDA Official Poster](assets/garuda-poster.jfif)
+![GARUDA Official Poster](https://files.catbox.moe/ber2l1.jfif)
 <h1 align="center">🦅 GARUDA 🦅</h1>
 
 <p align="center">
