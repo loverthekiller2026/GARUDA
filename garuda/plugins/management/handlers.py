@@ -1,0 +1,176 @@
+from __future__ import annotations
+
+from aiogram import Router
+from aiogram.enums import ChatMemberStatus
+from aiogram.exceptions import TelegramAPIError
+from aiogram.filters import Command
+from aiogram.types import ChatPermissions, Message
+
+router = Router(name="management")
+
+
+async def _is_admin(message: Message) -> bool:
+    if not message.from_user or message.chat.type == "private":
+        return False
+    member = await message.bot.get_chat_member(message.chat.id, message.from_user.id)
+    return member.status in {ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.CREATOR}
+
+
+async def _target(message: Message) -> int | None:
+    if message.reply_to_message and message.reply_to_message.from_user:
+        return message.reply_to_message.from_user.id
+    parts = (message.text or "").split(maxsplit=1)
+    if len(parts) == 2 and parts[1].strip().lstrip("-").isdigit():
+        return int(parts[1].strip())
+    return None
+
+
+async def _guard(message: Message) -> bool:
+    if message.chat.type == "private":
+        await message.answer("⚠️ ഈ command group-ൽ മാത്രം ഉപയോഗിക്കാം.")
+        return False
+    if not await _is_admin(message):
+        await message.reply("⛔ ഈ command ഉപയോഗിക്കാൻ group admin ആയിരിക്കണം.")
+        return False
+    return True
+
+
+async def _run(message: Message, operation, success: str) -> None:
+    try:
+        await operation()
+        await message.reply(success)
+    except TelegramAPIError as exc:
+        await message.reply(f"❌ Telegram action പരാജയപ്പെട്ടു: {exc.message[:180]}")
+
+
+@router.message(Command("ban"))
+async def ban_user(message: Message) -> None:
+    if not await _guard(message):
+        return
+    target = await _target(message)
+    if not target:
+        await message.reply("ഉപയോഗം: ഒരു user-ന്റെ message reply ചെയ്ത് /ban അല്ലെങ്കിൽ /ban USER_ID")
+        return
+    await _run(message, lambda: message.bot.ban_chat_member(message.chat.id, target), "🔨 User group-ൽ നിന്ന് ban ചെയ്തു.")
+
+
+@router.message(Command("unban"))
+async def unban_user(message: Message) -> None:
+    if not await _guard(message):
+        return
+    target = await _target(message)
+    if not target:
+        await message.reply("ഉപയോഗം: /unban USER_ID")
+        return
+    await _run(message, lambda: message.bot.unban_chat_member(message.chat.id, target, only_if_banned=True), "✅ User-ന്റെ ban നീക്കി.")
+
+
+@router.message(Command("mute"))
+async def mute_user(message: Message) -> None:
+    if not await _guard(message):
+        return
+    target = await _target(message)
+    if not target:
+        await message.reply("ഉപയോഗം: message reply ചെയ്ത് /mute അല്ലെങ്കിൽ /mute USER_ID")
+        return
+    permissions = ChatPermissions(can_send_messages=False, can_send_audios=False,
+        can_send_documents=False, can_send_photos=False, can_send_videos=False,
+        can_send_video_notes=False, can_send_voice_notes=False, can_send_polls=False,
+        can_send_other_messages=False, can_add_web_page_previews=False)
+    await _run(message, lambda: message.bot.restrict_chat_member(message.chat.id, target, permissions), "🔇 User mute ചെയ്തു.")
+
+
+@router.message(Command("unmute"))
+async def unmute_user(message: Message) -> None:
+    if not await _guard(message):
+        return
+    target = await _target(message)
+    if not target:
+        await message.reply("ഉപയോഗം: /unmute USER_ID")
+        return
+    permissions = ChatPermissions(can_send_messages=True, can_send_audios=True,
+        can_send_documents=True, can_send_photos=True, can_send_videos=True,
+        can_send_video_notes=True, can_send_voice_notes=True, can_send_polls=True,
+        can_send_other_messages=True, can_add_web_page_previews=True)
+    await _run(message, lambda: message.bot.restrict_chat_member(message.chat.id, target, permissions), "🔊 User-ന്റെ mute നീക്കി.")
+
+
+@router.message(Command("kick"))
+async def kick_user(message: Message) -> None:
+    if not await _guard(message):
+        return
+    target = await _target(message)
+    if not target:
+        await message.reply("ഉപയോഗം: message reply ചെയ്ത് /kick അല്ലെങ്കിൽ /kick USER_ID")
+        return
+    async def action():
+        await message.bot.ban_chat_member(message.chat.id, target)
+        await message.bot.unban_chat_member(message.chat.id, target, only_if_banned=True)
+    await _run(message, action, "👢 User group-ൽ നിന്ന് kick ചെയ്തു.")
+
+
+@router.message(Command("purge"))
+async def purge_messages(message: Message) -> None:
+    if not await _guard(message):
+        return
+    if not message.reply_to_message:
+        await message.reply("നീക്കം ചെയ്യേണ്ട ആദ്യ message-ന് reply ചെയ്ത് /purge ഉപയോഗിക്കുക.")
+        return
+    start_id = message.reply_to_message.message_id
+    end_id = message.message_id
+    if end_id - start_id > 100:
+        await message.reply("⚠️ ഒരേസമയം പരമാവധി 100 messages മാത്രം purge ചെയ്യാം.")
+        return
+    try:
+        ids = list(range(start_id, end_id + 1))
+        await message.bot.delete_messages(message.chat.id, ids)
+    except TelegramAPIError as exc:
+        await message.reply(f"❌ Purge പരാജയപ്പെട്ടു: {exc.message[:180]}")
+
+
+@router.message(Command("promote"))
+async def promote_user(message: Message) -> None:
+    if not await _guard(message):
+        return
+    target = await _target(message)
+    if not target:
+        await message.reply("ഉപയോഗം: user message reply ചെയ്ത് /promote അല്ലെങ്കിൽ /promote USER_ID")
+        return
+    async def action():
+        await message.bot.promote_chat_member(
+            message.chat.id, target, can_manage_chat=True,
+            can_delete_messages=True, can_restrict_members=True,
+            can_invite_users=True, can_pin_messages=True,
+        )
+    await _run(message, action, "⭐ User-നെ limited permissions ഉള്ള admin ആക്കി.")
+
+
+@router.message(Command("demote"))
+async def demote_user(message: Message) -> None:
+    if not await _guard(message):
+        return
+    target = await _target(message)
+    if not target:
+        await message.reply("ഉപയോഗം: /demote USER_ID")
+        return
+    async def action():
+        await message.bot.promote_chat_member(
+            message.chat.id, target, can_manage_chat=False,
+            can_delete_messages=False, can_restrict_members=False,
+            can_invite_users=False, can_pin_messages=False,
+            can_promote_members=False, can_change_info=False,
+            can_post_messages=False, can_edit_messages=False,
+            can_manage_video_chats=False, can_manage_topics=False,
+        )
+    await _run(message, action, "⬇️ User-ന്റെ admin privileges നീക്കി.")
+
+
+@router.message(Command("warn"))
+async def warn_user(message: Message) -> None:
+    if not await _guard(message):
+        return
+    target = await _target(message)
+    if not target:
+        await message.reply("ഉപയോഗം: message reply ചെയ്ത് /warn അല്ലെങ്കിൽ /warn USER_ID")
+        return
+    await message.answer(f"⚠️ <code>{target}</code>-ന് warning നൽകി. (Warning counter അടുത്ത ഘട്ടത്തിൽ ചേർക്കും.)")
