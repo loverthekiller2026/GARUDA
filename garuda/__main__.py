@@ -81,6 +81,7 @@ async def main() -> None:
     welcome_goodbye_handlers.database_path = settings.database_path
     smart_poll_handlers.database_path = settings.database_path
     help_desk_handlers.database_path = settings.database_path
+    help_desk_handlers.bot_owner_id = settings.bot_owner_id
     inactive_service = InactiveMemberService(bot, settings.database_path)
     inactive_members_handlers.database_path = settings.database_path
     inactive_members_handlers.inactive_service = inactive_service
