@@ -30,7 +30,7 @@ class MusicService:
         self.queues: dict[int, list[dict]] = {}
         self.playing: set[int] = set()
         self.locks: dict[int, asyncio.Lock] = {}
-        self.download_dir = Path(os.getenv("MUSIC_DOWNLOAD_DIR", "/data/music"))
+        self.download_dir = Path(settings.music_download_dir)
         self.api_url = settings.shruthi_api_url.rstrip("/")
         self.api_key = settings.shruthi_api_key
         self._cache: dict[str, str] = {}
@@ -175,12 +175,18 @@ class MusicService:
             self.playing.add(chat_id)
             try:
                 media_path = await self.resolve(song)
-                stream = MediaStream(
-                    media_path,
-                    audio_parameters=AudioQuality.HIGH,
-                    video_parameters=VideoQuality.HD_720p if song.get("video") else None,
-                    video_flags=MediaStream.Flags.IGNORE if not song.get("video") else None,
-                )
+                if song.get("video"):
+                    stream = MediaStream(
+                        media_path,
+                        audio_parameters=AudioQuality.HIGH,
+                        video_parameters=VideoQuality.HD_720p,
+                    )
+                else:
+                    stream = MediaStream(
+                        media_path,
+                        audio_parameters=AudioQuality.HIGH,
+                        video_flags=MediaStream.Flags.IGNORE,
+                    )
                 try:
                     await self.calls.play(chat_id, stream)
                 except NoActiveGroupCall:
