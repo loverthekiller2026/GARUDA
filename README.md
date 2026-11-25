@@ -3,25 +3,74 @@
 **Advanced Telegram Group Management System**  
 *Beyond Ordinary Group Management.*
 
-A futuristic blue-and-gold design featuring GARUDA, Telegram group management, VC music player, AI intelligence, and Team PANDAVAAS branding.
+GARUDA is a modular Telegram group manager. Each of the 14 approved plugins has its own package under `garuda/plugins/<plugin_name>/`. All development happens directly on **`main` only**; do not create feature branches.
 
-## Development rules
-- The `main` branch is the only development branch.
-- All plugins live in this repository and are integrated through the same application.
-- Do not deploy until the relevant tests pass and external integrations have been configured and verified.
+## Project status
 
-## Current status
-This repository is being built incrementally. The first implementation milestone is the application foundation, SQLite persistence, configuration validation, plugin registry, and a distinct private `/start` experience. The 14 requested plugins are the product scope; they must not be described as complete until implemented and tested.
+The repository currently contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 14 plugins. These plugin directories are scaffolding, not proof that features are implemented. Do not deploy or call the bot production-ready until handlers, integration tests, and live Telegram checks pass.
 
 ## Stack
-- Python 3.12
-- aiogram 3
-- SQLite
+
+- Python 3.12, aiogram 3
+- SQLite (persist it on a Railway Volume)
+- Pyrogram MTProto client for the Music plugin's user-client connection
 - Docker / Railway
 
-## Local setup
-1. Copy `.env.example` to `.env` and set `BOT_TOKEN`.
-2. Install dependencies: `pip install -r requirements.txt`.
-3. Run: `python -m garuda`.
+## Plugin packages
 
-Never commit `.env`, bot tokens, session files, or cookies.
+1. `management/` — ban, unban, mute, unmute, kick, global ban, purge, promote, demote
+2. `music/` — YouTube-only search; Shruthi API extraction/download/playback; VC music/video; karaoke; Kerala Malayalam-only radio
+3. `vc_management/` — voice-chat participant checks and admin alerts
+4. `chatbot/` — Malayalam, English, Tamil and Hindi chat
+5. `sm_feed/` — connected social-account upload feeds
+6. `spam_words/` — abusive-word filtering and message cleanup
+7. `news_feeds/` — current affairs, Kerala Malayalam priority
+8. `inactive_members/` — warning after more than seven days without messages
+9. `games/` — chess, Ludo, UNO and playing cards
+10. `welcome_goodbye/` — member join/leave messages
+11. `group_intelligence/` — group activity insights
+12. `anti_fraud/` — AI scam and fraud detection
+13. `smart_poll/` — polls and elections
+14. `help_desk/` — support tickets
+
+## Railway deployment variables
+
+Create a Railway project from this GitHub repository and deploy from **main**. In the Railway service, open **Variables** and add:
+
+| Variable | Required | Where to get it / purpose |
+|---|---|---|
+| `BOT_TOKEN` | Yes | Create a bot with Telegram's official **@BotFather** using `/newbot`, then copy its API token. |
+| `BOT_OWNER_ID` | Recommended | Your numeric Telegram user ID. Obtain it from a trusted Telegram ID utility bot and verify the returned ID. |
+| `DATABASE_PATH` | Yes on Railway | Set `/data/garuda.sqlite3`. Attach a Railway Volume mounted at `/data`; without persistent storage SQLite data can be lost when the container is replaced. |
+| `LOG_LEVEL` | Optional | Usually `INFO`; use `DEBUG` only temporarily for troubleshooting. |
+| `PYROGRAM_API_ID` | Music plugin | Get your own Telegram API ID at **https://my.telegram.org** under API development tools. |
+| `PYROGRAM_API_HASH` | Music plugin | The API hash shown beside the API ID at **https://my.telegram.org**. Treat it as a secret. |
+| `PYROGRAM_SESSION_STRING` | Music plugin | Generate a Pyrogram StringSession locally with a trusted session generator using your own Telegram account. Put the resulting string directly into Railway Variables. Never share it; it grants access to that Telegram account. |
+
+### Pyrogram session policy for Plugin 2
+
+- Use **Pyrogram StringSession only** for the user-client login.
+- Do not create, upload, or depend on a `.session` file.
+- Do not use YouTube cookies or browser-cookie exports. A cookies file is not part of the default design.
+- `PYROGRAM_API_ID`, `PYROGRAM_API_HASH`, and `PYROGRAM_SESSION_STRING` are separate credentials; the session string does not replace the API ID/hash.
+- Generate the session locally, keep it private, and add it directly to Railway Variables. Never commit it to GitHub.
+- Shruthi API endpoint/authentication details must be confirmed from its official documentation before implementing extraction, downloads, or VC streaming. Do not guess endpoints or keys.
+
+## Railway storage
+
+Add a Railway Volume to the bot service and mount it at `/data`. Keep `DATABASE_PATH=/data/garuda.sqlite3`. Back up the volume before migrations or destructive database operations.
+
+## Local development
+
+1. Copy `.env.example` to `.env`.
+2. Fill in `BOT_TOKEN`; optionally add the owner ID.
+3. Install dependencies: `pip install -r requirements.txt`.
+4. Run: `python -m garuda`.
+
+## Tests
+
+Run `pytest -q`. GitHub Actions is configured to run tests on pushes to `main`. A green workflow is required before considering a change verified.
+
+## Security
+
+Never commit `.env`, bot tokens, API hashes, Pyrogram session strings, user session files, or cookies. If a token/session is exposed, revoke it using the relevant Telegram account controls and generate a replacement.
