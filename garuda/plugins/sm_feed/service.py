@@ -122,9 +122,20 @@ class SMFeedService:
         async with aiosqlite.connect(self.database_path) as db:
             cur = await db.execute("SELECT chat_id,platform,source_id,last_item_id FROM sm_feed_sources WHERE enabled=1")
             rows = await cur.fetchall()
+        # A source may be subscribed in many groups. Fetch it once per poll cycle
+        # so YouTube quota and Meta API traffic do not multiply by group count.
+        latest_by_source = {}
         for chat_id, platform, source_id, last_id in rows:
             try:
-                entries = await self.fetch_latest(platform, source_id)
+                source_key = (platform, source_id)
+                if source_key not in latest_by_source:
+                    try:
+                        latest_by_source[source_key] = await self.fetch_latest(platform, source_id)
+                    except Exception as fetch_error:
+                        latest_by_source[source_key] = fetch_error
+                entries = latest_by_source[source_key]
+                if isinstance(entries, Exception):
+                    raise entries
                 fresh = []
                 for entry in entries:
                     if entry["id"] == last_id: break
