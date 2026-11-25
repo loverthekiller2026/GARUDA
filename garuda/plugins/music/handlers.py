@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import html
 import logging
+import os
 
 from aiogram import Router
 from aiogram.enums import ChatMemberStatus
@@ -136,11 +137,13 @@ async def download_command(message: Message) -> None:
         service = _service()
         song = await service.search(query)
         path = await service.resolve(song)
+        if os.path.getsize(path) > 50 * 1024 * 1024:
+            raise RuntimeError("Telegram Bot API-യുടെ 50 MB audio upload limit കടക്കുന്നു.")
         await message.bot.send_audio(
             chat_id=message.chat.id,
             audio=FSInputFile(path),
             title=song["title"][:64],
-            caption=f"📥 <b>{html.escape(song['title'])}</b>\nGARUDA YouTube Download",
+            caption=f"📥 <b>{html.escape(song['title'][:150])}</b>\nGARUDA YouTube Download",
             reply_to_message_id=message.message_id,
         )
         await status.delete()
@@ -166,12 +169,14 @@ async def karaoke_command(message: Message) -> None:
         song = await service.search(query)
         source = await service.resolve(song)
         instrumental = await make_karaoke(source)
+        if os.path.getsize(instrumental) > 50 * 1024 * 1024:
+            raise RuntimeError("Karaoke file Telegram-ന്റെ 50 MB upload limit കടക്കുന്നു.")
         await message.bot.send_audio(
             chat_id=message.chat.id,
             audio=FSInputFile(instrumental),
             title=f"{song['title']} (Karaoke)"[:64],
             caption=(
-                f"🎤 <b>{html.escape(song['title'])}</b>\n"
+                f"🎤 <b>{html.escape(song['title'][:150])}</b>\n"
                 "Instrumental approximation — vocals may remain depending on the original mix."
             ),
             reply_to_message_id=message.message_id,
