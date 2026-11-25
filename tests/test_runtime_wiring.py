@@ -13,6 +13,7 @@ def test_runtime_imports_all_plugin_routers():
     assert runtime.start_router.name == "private_start"
     assert runtime.help_router.name == "help_ui"
     assert runtime.ping_router.name == "ping_ui"
+    assert runtime.railway_control_router.name == "railway_control"
     assert runtime.management_router.name == "management"
     assert runtime.music_router.name == "music"
     assert runtime.vc_management_router.name == "vc_management"
