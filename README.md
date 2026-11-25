@@ -92,11 +92,11 @@ Create a Railway project from this GitHub repository and deploy from **main**. I
 | `BOT_OWNER_ID` | Recommended | Your numeric Telegram user ID. Obtain it from a trusted Telegram ID utility bot and verify the returned ID. |
 | `DATABASE_PATH` | Yes on Railway | Set `/data/garuda.sqlite3`. Attach a Railway Volume mounted at `/data`; without persistent storage SQLite data can be lost when the container is replaced. |
 | `LOG_LEVEL` | Optional | Usually `INFO`; use `DEBUG` only temporarily for troubleshooting. |
-| `PYROGRAM_API_ID` | Music plugin | Get your own Telegram API ID at **https://my.telegram.org** under API development tools. |
-| `PYROGRAM_API_HASH` | Music plugin | The API hash shown beside the API ID at **https://my.telegram.org**. Treat it as a secret. |
-| `PYROGRAM_SESSION_STRING` | Music plugin | Generate a Pyrogram StringSession locally with a trusted session generator using your own Telegram account. Put the resulting string directly into Railway Variables. Never share it; it grants access to that Telegram account. |
+| `PYROGRAM_API_ID` | Music + VC Guard | Get your own Telegram API ID at **https://my.telegram.org** under API development tools. |
+| `PYROGRAM_API_HASH` | Music + VC Guard | The API hash shown beside the API ID at **https://my.telegram.org**. Treat it as a secret. |
+| `PYROGRAM_SESSION_STRING` | Music + VC Guard | Generate a Pyrogram StringSession locally with a trusted session generator using your own Telegram account. Put the resulting string directly into Railway Variables. Never share it; it grants access to that Telegram account. |
 
-### Pyrogram session policy for Plugin 2
+### Pyrogram session policy for Music and VC Guard
 
 - Use **Pyrogram StringSession only** for the user-client login.
 - Do not create, upload, or depend on a `.session` file.
@@ -174,4 +174,4 @@ Commands (group admins only):
 - `/vcguard action warn` — post an alert with the participant's Telegram user ID.
 - `/vcguard action ban` — attempt to ban non-members from the group; requires the bot's **Ban Users** admin permission.
 
-**Important limitations:** this is detection after a participant appears in an active voice chat, not a pre-join gate. The monitor polls approximately every eight seconds and relies on Telegram returning the call participant list; hidden participant lists, MTProto errors, or API outages can prevent detection. A successful group ban does not constitute a guarantee that Telegram instantly removes an already-connected voice participant from every call client. Test this in a private test group before relying on automatic bans. The monitor needs the same Pyrogram API ID, API hash, and StringSession variables documented above.
+**Important limitations:** this is detection after a participant appears in an active voice chat, not a pre-join gate. The monitor polls approximately every eight seconds and relies on Telegram returning the call participant list; hidden participant lists, MTProto errors, or API outages can prevent detection. A successful group ban does not constitute a guarantee that Telegram instantly removes an already-connected voice participant from every call client. Test this in a private test group before relying on automatic bans. The monitor needs the same Pyrogram API ID, API hash, and StringSession variables documented above. The user account represented by that StringSession must also be a member of each group it monitors; the bot itself must be a group admin.
