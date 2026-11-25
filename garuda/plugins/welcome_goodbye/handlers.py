@@ -3,6 +3,7 @@ from __future__ import annotations
 import aiosqlite
 from aiogram import F, Router
 from aiogram.enums import ChatMemberStatus
+from aiogram.dispatcher.event.bases import UNHANDLED
 from aiogram.filters import Command
 from aiogram.types import ChatMemberUpdated, Message
 
@@ -118,7 +119,7 @@ def _is_member(member) -> bool:
 @router.chat_member()
 async def member_update(update: ChatMemberUpdated) -> None:
     if not database_path or update.chat.type not in {"group", "supergroup"}:
-        return
+        return UNHANDLED
     old_member = _is_member(update.old_chat_member)
     new_member = _is_member(update.new_chat_member)
     user = update.new_chat_member.user
@@ -157,4 +158,5 @@ async def member_update(update: ChatMemberUpdated) -> None:
         await update.bot.send_message(update.chat.id, text, disable_web_page_preview=True)
     except Exception:
         # Bad custom HTML or missing send permission should not break update polling.
-        return
+        return UNHANDLED
+    return UNHANDLED
