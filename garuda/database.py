@@ -129,6 +129,16 @@ CREATE TABLE IF NOT EXISTS game_sessions (
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_game_sessions_chat_type ON game_sessions(chat_id, game_type, status);
+CREATE TABLE IF NOT EXISTS sm_feed_sources (
+  chat_id INTEGER NOT NULL,
+  platform TEXT NOT NULL,
+  source_id TEXT NOT NULL,
+  last_item_id TEXT NOT NULL DEFAULT '',
+  enabled INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY(chat_id, platform, source_id)
+);
+CREATE INDEX IF NOT EXISTS idx_sm_feed_enabled ON sm_feed_sources(enabled, platform);
 CREATE TABLE IF NOT EXISTS plugin_settings (
   chat_id INTEGER NOT NULL,
   plugin TEXT NOT NULL,
