@@ -120,3 +120,63 @@ async def queue_command(message: Message) -> None:
         await message.reply(_service().queue_text(message.chat.id))
     except Exception as exc:
         await message.reply(f"❌ Queue unavailable: <code>{html.escape(str(exc)[:200])}</code>")
+
+@router.message(Command("download"))
+async def download_command(message: Message) -> None:
+    if message.chat.type not in {"group", "supergroup"}:
+        await message.answer("⚠️ Download command group-ൽ മാത്രം ഉപയോഗിക്കാം.")
+        return
+    query = (message.text or "").partition(" ")[2].strip()
+    if not query:
+        await message.reply("📥 ഉപയോഗം: /download song name അല്ലെങ്കിൽ YouTube link")
+        return
+    status = await message.reply("🔎 YouTube audio തയ്യാറാക്കുന്നു…")
+    try:
+        service = _service()
+        song = await service.search(query)
+        path = await service.resolve(song)
+        await message.bot.send_audio(
+            chat_id=message.chat.id,
+            audio=path,
+            title=song["title"][:64],
+            caption=f"📥 <b>{html.escape(song['title'])}</b>\nGARUDA YouTube Download",
+            reply_to_message_id=message.message_id,
+        )
+        await status.delete()
+    except Exception as exc:
+        log.exception("Music download request failed")
+        await status.edit_text(f"❌ Download പരാജയപ്പെട്ടു: <code>{html.escape(str(exc)[:220])}</code>")
+
+
+@router.message(Command("karaoke"))
+async def karaoke_command(message: Message) -> None:
+    if message.chat.type not in {"group", "supergroup"}:
+        await message.answer("⚠️ Karaoke command group-ൽ മാത്രം ഉപയോഗിക്കാം.")
+        return
+    query = (message.text or "").partition(" ")[2].strip()
+    if not query:
+        await message.reply("🎤 ഉപയോഗം: /karaoke song name അല്ലെങ്കിൽ YouTube link")
+        return
+    status = await message.reply("🎤 Karaoke version തയ്യാറാക്കുന്നു…")
+    try:
+        from .karaoke import make_karaoke
+
+        service = _service()
+        song = await service.search(query)
+        source = await service.resolve(song)
+        instrumental = await make_karaoke(source)
+        await message.bot.send_audio(
+            chat_id=message.chat.id,
+            audio=instrumental,
+            title=f"{song['title']} (Karaoke)"[:64],
+            caption=(
+                f"🎤 <b>{html.escape(song['title'])}</b>\n"
+                "Instrumental approximation — vocals may remain depending on the original mix."
+            ),
+            reply_to_message_id=message.message_id,
+        )
+        await status.delete()
+    except Exception as exc:
+        log.exception("Karaoke generation failed")
+        await status.edit_text(f"❌ Karaoke തയ്യാറാക്കാനായില്ല: <code>{html.escape(str(exc)[:220])}</code>")
+
