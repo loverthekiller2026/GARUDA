@@ -56,7 +56,7 @@ Built and Managed by GPT and Team PANDAVAAS
 </p>
 ## Project status
 
-The repository contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 14 plugins. The Music plugin now includes YouTube search, Shruthi API downloads, voice-chat audio/video playback, queue controls, audio download, FFmpeg-based karaoke approximation, and a Kerala radio station catalogue. Management, VC Guard, Spam Words, Welcome & Goodbye, Smart Poll, Help Desk, Inactive Members, multilingual Chat Bot, and RSS News Feeds have initial implementations; the remaining plugin directories are still scaffolding. Do not call the bot production-ready until automated tests, dependency/API checks, and live Telegram voice-chat tests pass.
+The repository contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 14 plugins. The Music plugin now includes YouTube search, Shruthi API downloads, voice-chat audio/video playback, queue controls, audio download, FFmpeg-based karaoke approximation, and a Kerala radio station catalogue. Management, VC Guard, Spam Words, Welcome & Goodbye, Smart Poll, Help Desk, Inactive Members, multilingual Chat Bot, RSS News Feeds, and Smart Group Intelligence have initial implementations; the remaining plugin directories are still scaffolding. Do not call the bot production-ready until automated tests, dependency/API checks, and live Telegram voice-chat tests pass.
 
 ## Stack
 
@@ -256,3 +256,12 @@ Group admins can control RSS subscriptions with:
 - `/news list` — show current subscriptions.
 
 Default sources: [OneIndia Malayalam RSS](https://malayalam.oneindia.com/rss/index.html) and [Janabhoomi RSS feeds](https://janabhoominews.com/rss-feeds). New posts are checked every five minutes; adding a feed records its latest item first, so old headlines are not dumped into the group. Only headline, short excerpt, and source link are posted. External feeds can change format or access rules, so monitor feed errors in Railway logs.
+
+
+## Smart Group Intelligence (Plugin 11)
+
+- `/intelligence on` / `/intelligence off` / `/intelligence status` — enable or disable analytics (admins only).
+- `/groupstats` — seven-day message volume, active members, and daily activity bars.
+- `/topmembers` — top ten members by message count over the last seven days.
+
+Only message counts and user IDs are stored; message text is not collected. Tracking starts only after an admin enables the feature.
