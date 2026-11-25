@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import html
+import json
 
 import aiosqlite
 from aiogram import Router
 from aiogram.enums import ChatMemberStatus
 from aiogram.filters import Command
-from aiogram.types import Message
+from aiogram.types import Message, Poll
 
 from .service import parse_poll_command
 
@@ -106,7 +107,37 @@ async def poll_info_command(message: Message) -> None:
         await message.reply("Poll message-ന് reply ചെയ്ത് <code>/pollinfo</code> അയയ്ക്കുക.")
         return
     poll = target.poll
-    lines = [f"📊 <b>{html.escape(poll.question)}</b>", f"Votes: <b>{poll.total_voter_count}</b>"]
-    lines.extend(f"• {html.escape(option.text)} — {option.voter_count}" for option in poll.options)
-    lines.append(f"Status: <b>{'Closed' if poll.is_closed else 'Open'}</b>")
+    total = poll.total_voter_count
+    options = [{"text": option.text, "voter_count": option.voter_count} for option in poll.options]
+    closed = poll.is_closed
+    if database_path:
+        async with aiosqlite.connect(database_path) as db:
+            cursor = await db.execute(
+                "SELECT total_voters, options_json, is_closed FROM smart_poll_results WHERE poll_id=?",
+                (poll.id,),
+            )
+            row = await cursor.fetchone()
+        if row:
+            total = int(row[0])
+            options = json.loads(row[1])
+            closed = bool(row[2])
+    lines = [f"📊 <b>{html.escape(poll.question)}</b>", f"Votes: <b>{total}</b>"]
+    lines.extend(f"• {html.escape(option['text'])} — {option['voter_count']}" for option in options)
+    lines.append(f"Status: <b>{'Closed' if closed else 'Open'}</b>")
     await message.reply("\n".join(lines))
+
+
+@router.poll()
+async def save_poll_update(poll: Poll) -> None:
+    if not database_path:
+        return
+    options = [{"text": option.text, "voter_count": option.voter_count} for option in poll.options]
+    async with aiosqlite.connect(database_path) as db:
+        await db.execute(
+            "INSERT INTO smart_poll_results(poll_id, total_voters, options_json, is_closed) "
+            "VALUES(?, ?, ?, ?) ON CONFLICT(poll_id) DO UPDATE SET "
+            "total_voters=excluded.total_voters, options_json=excluded.options_json, "
+            "is_closed=excluded.is_closed, updated_at=CURRENT_TIMESTAMP",
+            (poll.id, poll.total_voter_count, json.dumps(options, ensure_ascii=False), 1 if poll.is_closed else 0),
+        )
+        await db.commit()
