@@ -17,6 +17,25 @@ CREATE TABLE IF NOT EXISTS user_warnings (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_warnings_chat_user ON user_warnings(chat_id, user_id);
+CREATE TABLE IF NOT EXISTS help_tickets (
+  ticket_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  support_chat_id INTEGER NOT NULL,
+  subject TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_help_tickets_user ON help_tickets(user_id, status);
+CREATE TABLE IF NOT EXISTS help_ticket_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ticket_id INTEGER NOT NULL,
+  sender_id INTEGER NOT NULL,
+  sender_type TEXT NOT NULL,
+  message_text TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(ticket_id) REFERENCES help_tickets(ticket_id)
+);
 CREATE TABLE IF NOT EXISTS smart_polls (
   poll_id TEXT PRIMARY KEY,
   chat_id INTEGER NOT NULL,
