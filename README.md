@@ -56,7 +56,7 @@ Built and Managed by GPT and Team PANDAVAAS
 </p>
 ## Project status
 
-The repository contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 14 plugins. The Music plugin now includes YouTube search, Shruthi API downloads, voice-chat audio/video playback, queue controls, audio download, FFmpeg-based karaoke approximation, and a Kerala radio station catalogue. Management, VC Guard, Spam Words, Welcome & Goodbye, Smart Poll, Help Desk, Inactive Members, multilingual Chat Bot, RSS News Feeds, and Smart Group Intelligence have initial implementations; the remaining plugin directories are still scaffolding. Do not call the bot production-ready until automated tests, dependency/API checks, and live Telegram voice-chat tests pass.
+The repository contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 14 plugins. The Music plugin now includes YouTube search, Shruthi API downloads, voice-chat audio/video playback, queue controls, audio download, FFmpeg-based karaoke approximation, and a Kerala radio station catalogue. Management, VC Guard, Spam Words, Welcome & Goodbye, Smart Poll, Help Desk, Inactive Members, multilingual Chat Bot, RSS News Feeds, Smart Group Intelligence, and Anti-Fraud have initial implementations; the remaining plugin directories are still scaffolding. Do not call the bot production-ready until automated tests, dependency/API checks, and live Telegram voice-chat tests pass.
 
 ## Stack
 
@@ -265,3 +265,13 @@ Default sources: [OneIndia Malayalam RSS](https://malayalam.oneindia.com/rss/ind
 - `/topmembers` — top ten members by message count over the last seven days.
 
 Only message counts and user IDs are stored; message text is not collected. Tracking starts only after an admin enables the feature.
+
+
+## AI Anti-Fraud & Scam Detector (Plugin 12)
+
+- `/antifraud on|off|status` — enable or disable scanning (admins only).
+- `/antifraud action warn` — report suspicious messages without deleting them (default).
+- `/antifraud action delete` — attempt to delete flagged messages; bot needs delete-message permission.
+- `/trustdomain add example.com`, `/trustdomain remove example.com`, `/trustdomain list` — manage per-group trusted domains.
+
+The first pass uses URL/domain heuristics (shorteners, IP-address links, punycode, look-alike brand domains, and scam-style wording). If the optional Chat Bot API variables are configured, an AI review is requested only for messages already flagged by the heuristic pass. This is a risk signal, not a guarantee; keep the default WARN action until it has been tested with real group traffic.
