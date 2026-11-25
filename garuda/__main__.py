@@ -38,6 +38,8 @@ from .plugins.anti_fraud import handlers as anti_fraud_handlers
 from .plugins.management import handlers as management_handlers
 from .plugins.management.global_bans import router as global_bans_router
 from .plugins.management import global_bans as global_bans_handlers
+from .plugins.games import router as games_router
+from .plugins.games import handlers as games_handlers
 
 
 async def main() -> None:
@@ -65,6 +67,7 @@ async def main() -> None:
     dispatcher.include_router(group_intelligence_router)
     dispatcher.include_router(anti_fraud_router)
     dispatcher.include_router(global_bans_router)
+    dispatcher.include_router(games_router)
     register_plugins(dispatcher)
 
     music_runtime.music_service = MusicService(settings)
@@ -85,6 +88,7 @@ async def main() -> None:
     anti_fraud_handlers.fraud_detector = FraudDetector(settings)
     management_handlers.database_path = settings.database_path
     global_bans_handlers.database_path = settings.database_path
+    games_handlers.database_path = settings.database_path
 
     async def on_startup() -> None:
         try:
