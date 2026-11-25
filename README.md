@@ -56,7 +56,7 @@ Built and Managed by GPT and Team PANDAVAAS
 </p>
 ## Project status
 
-The repository currently contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 14 plugins. These plugin directories are scaffolding, not proof that features are implemented. Do not deploy or call the bot production-ready until handlers, integration tests, and live Telegram checks pass.
+The repository contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 14 plugins. The Music plugin now includes YouTube search, Shruthi API downloads, voice-chat audio/video playback, queue controls, audio download, FFmpeg-based karaoke approximation, and a Kerala radio station catalogue. Management commands are partially implemented; the other plugin directories remain scaffolding. Do not call the bot production-ready until automated tests, dependency/API checks, and live Telegram voice-chat tests pass.
 
 ## Stack
 
