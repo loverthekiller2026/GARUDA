@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import html
 import logging
+
 from aiogram import Router
+from aiogram.enums import ChatMemberStatus
 from aiogram.filters import Command
 from aiogram.types import Message
 
@@ -12,9 +15,27 @@ log = logging.getLogger(__name__)
 
 
 def _service():
-    if music_service is None:
+    if music_runtime.music_service is None:
         raise RuntimeError("Music service has not been initialized.")
-    return music_service
+    return music_runtime.music_service
+
+
+async def _admin_only(message: Message) -> bool:
+    if message.chat.type not in {"group", "supergroup"}:
+        await message.answer("⚠️ Music commands group-ൽ മാത്രം ഉപയോഗിക്കാം.")
+        return False
+    if not message.from_user:
+        await message.reply("⚠️ User identity ലഭ്യമല്ല.")
+        return False
+    try:
+        member = await message.bot.get_chat_member(message.chat.id, message.from_user.id)
+        if member.status not in {ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.CREATOR}:
+            await message.reply("⛔ ഈ playback control ഉപയോഗിക്കാൻ group admin ആയിരിക്കണം.")
+            return False
+        return True
+    except Exception as exc:
+        await message.reply(f"❌ Admin permission പരിശോധിക്കാനായില്ല: <code>{html.escape(str(exc)[:160])}</code>")
+        return False
 
 
 @router.message(Command("play", "vplay"))
@@ -30,60 +51,72 @@ async def play_command(message: Message) -> None:
     try:
         service = _service()
         song = await service.search(query)
-        song["video"] = (message.text or "").split(maxsplit=1)[0].split("@")[0].lower() == "/vplay"
+        command = (message.text or "").split(maxsplit=1)[0].split("@")[0].lower()
+        song["video"] = command == "/vplay"
         song["requester_id"] = message.from_user.id if message.from_user else None
         song["requester"] = message.from_user.full_name if message.from_user else "Group member"
         count = await service.enqueue(message.chat.id, song)
         await status.edit_text(
-            f"🎵 <b>{song['title']}</b>\n"
-            f"⏱ {song['duration']}\n"
+            f"🎵 <b>{html.escape(song['title'])}</b>\n"
+            f"⏱ {html.escape(str(song['duration']))}\n"
             f"📥 Queue position: {count}\n"
             f"{'🎬 Video' if song['video'] else '🎧 Audio'}"
         )
     except Exception as exc:
         log.exception("Music play request failed")
-        await status.edit_text(f"❌ Play request പരാജയപ്പെട്ടു: <code>{str(exc)[:250]}</code>")
+        await status.edit_text(f"❌ Play request പരാജയപ്പെട്ടു: <code>{html.escape(str(exc)[:250])}</code>")
 
 
 @router.message(Command("pause"))
 async def pause_command(message: Message) -> None:
+    if not await _admin_only(message):
+        return
     try:
         await _service().pause(message.chat.id)
         await message.reply("⏸️ Playback paused.")
     except Exception as exc:
-        await message.reply(f"❌ Pause failed: <code>{str(exc)[:200]}</code>")
+        await message.reply(f"❌ Pause failed: <code>{html.escape(str(exc)[:200])}</code>")
 
 
 @router.message(Command("resume"))
 async def resume_command(message: Message) -> None:
+    if not await _admin_only(message):
+        return
     try:
         await _service().resume(message.chat.id)
         await message.reply("▶️ Playback resumed.")
     except Exception as exc:
-        await message.reply(f"❌ Resume failed: <code>{str(exc)[:200]}</code>")
+        await message.reply(f"❌ Resume failed: <code>{html.escape(str(exc)[:200])}</code>")
 
 
 @router.message(Command("skip"))
 async def skip_command(message: Message) -> None:
+    if not await _admin_only(message):
+        return
     try:
         await _service().skip(message.chat.id)
         await message.reply("⏭️ Skipped.")
     except Exception as exc:
-        await message.reply(f"❌ Skip failed: <code>{str(exc)[:200]}</code>")
+        await message.reply(f"❌ Skip failed: <code>{html.escape(str(exc)[:200])}</code>")
 
 
 @router.message(Command("stop"))
 async def stop_command(message: Message) -> None:
+    if not await _admin_only(message):
+        return
     try:
         await _service().stop_chat(message.chat.id)
         await message.reply("⏹️ Playback stopped and queue cleared.")
     except Exception as exc:
-        await message.reply(f"❌ Stop failed: <code>{str(exc)[:200]}</code>")
+        await message.reply(f"❌ Stop failed: <code>{html.escape(str(exc)[:200])}</code>")
 
 
 @router.message(Command("queue"))
 async def queue_command(message: Message) -> None:
+    if message.chat.type not in {"group", "supergroup"}:
+        await message.answer("⚠️ Queue group-ൽ മാത്രം കാണാം.")
+        return
     try:
         await message.reply(_service().queue_text(message.chat.id))
     except Exception as exc:
-        await message.reply(f"❌ Queue unavailable: <code>{str(exc)[:200]}</code>")
+        await message.reply(f"❌ Queue unavailable: <code>{html.escape(str(exc)[:200])}</code>")
