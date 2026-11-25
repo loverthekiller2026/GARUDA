@@ -17,6 +17,24 @@ CREATE TABLE IF NOT EXISTS user_warnings (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_warnings_chat_user ON user_warnings(chat_id, user_id);
+CREATE TABLE IF NOT EXISTS trusted_domains (
+  chat_id INTEGER NOT NULL,
+  domain TEXT NOT NULL,
+  created_by INTEGER,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY(chat_id, domain)
+);
+CREATE TABLE IF NOT EXISTS fraud_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  chat_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  message_id INTEGER NOT NULL,
+  score INTEGER NOT NULL,
+  reasons TEXT NOT NULL,
+  action TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_fraud_events_chat ON fraud_events(chat_id, created_at);
 CREATE TABLE IF NOT EXISTS group_daily_stats (
   chat_id INTEGER NOT NULL,
   user_id INTEGER NOT NULL,
