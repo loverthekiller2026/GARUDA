@@ -8,6 +8,7 @@ import time
 import aiosqlite
 from aiogram import F, Router
 from aiogram.enums import ChatAction, ChatMemberStatus
+from aiogram.dispatcher.event.bases import UNHANDLED
 from aiogram.filters import Command
 from aiogram.types import Message
 
@@ -112,7 +113,7 @@ async def chatbot_reset(message: Message) -> None:
 async def private_chat(message: Message) -> None:
     text = message.text or ""
     if text.lstrip().startswith("/"):
-        return
+        return UNHANDLED
     await _respond(message, text)
 
 
@@ -120,9 +121,9 @@ async def private_chat(message: Message) -> None:
 async def group_chat(message: Message) -> None:
     text = message.text or ""
     if text.lstrip().startswith("/") or not message.from_user:
-        return
+        return UNHANDLED
     if not await _enabled(message.chat.id):
-        return
+        return UNHANDLED
     global _bot_identity
     if _bot_identity is None:
         _bot_identity = await message.bot.get_me()
@@ -136,7 +137,7 @@ async def group_chat(message: Message) -> None:
         and message.reply_to_message.from_user.id == _bot_identity.id
     )
     if not (mentioned or replied):
-        return
+        return UNHANDLED
     prompt = text
     if mentioned and _bot_identity.username:
         prompt = re.sub(rf"@{re.escape(_bot_identity.username)}\b", "", prompt, flags=re.IGNORECASE).strip()
