@@ -317,11 +317,6 @@ The Games plugin is registered in the bot and stores game sessions in SQLite.
 
 Multiplayer games run in groups with Telegram inline buttons. UNO hands are delivered by private message; each player must start a private chat with GARUDA before asking to view their hand. Chess promotion currently auto-promotes to a queen. Ludo uses a simplified shared-track ruleset and is not advertised as a full tournament-grade implementation.
 
-## SM Feed (Plugin 5)
-
-The SM Feed connector needs a platform-specific implementation. Official API access differs between YouTube, Instagram, Facebook and X; some platforms require an app review, page/account permissions, OAuth tokens and paid/limited API tiers. No unofficial scraping or account-password collection will be used. The exact providers and credentials must be selected before enabling polling and automatic group posting.
-
-
 ## SM Feed — official API integration (Plugin 5)
 
 Only official platform APIs are used. No scraping, unofficial endpoints, browser cookies or account passwords are accepted.
