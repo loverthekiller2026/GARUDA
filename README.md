@@ -92,7 +92,7 @@ Create a Railway project from this GitHub repository and deploy from **main**. I
 |---|---|---|
 | `BOT_TOKEN` | Yes | Create a bot with Telegram's official **@BotFather** using `/newbot`, then copy its API token. |
 | `BOT_OWNER_ID` | Required for Help Desk setup | Your numeric Telegram user ID. Only this owner can set the global support group with `/ticketsetup`. Obtain it from a trusted Telegram ID utility bot and verify the returned ID. |
-| `DATABASE_PATH` | Yes on Railway | Set `/data/garuda.sqlite3`. Attach a Railway Volume mounted at `/data`; without persistent storage SQLite data can be lost when the container is replaced. |
+| `DATABASE_PATH` (or `DATABASE`) | Yes on Railway | Set `/data/garuda.sqlite3`. `DATABASE_PATH` is preferred; `DATABASE` is accepted as an alias if that is the variable name you already use. If both are set, `DATABASE_PATH` wins. Attach a Railway Volume mounted at `/data`; without persistent storage SQLite data can be lost when the container is replaced. |
 | `LOG_LEVEL` | Optional | Usually `INFO`; use `DEBUG` only temporarily for troubleshooting. |
 | `CHATBOT_API_URL` | Chat Bot | OpenAI-compatible chat-completions endpoint from your chosen AI provider. |
 | `CHATBOT_API_KEY` | Chat Bot | API key issued by that provider; keep it secret. |
@@ -116,7 +116,7 @@ Create a Railway project from this GitHub repository and deploy from **main**. I
 
 ## Railway storage
 
-Add a Railway Volume to the bot service and mount it at `/data`. Keep `DATABASE_PATH=/data/garuda.sqlite3`. Back up the volume before migrations or destructive database operations.
+Add a Railway Volume to the bot service and mount it at `/data`. Set either `DATABASE_PATH=/data/garuda.sqlite3` (recommended) or `DATABASE=/data/garuda.sqlite3`. If both are present, `DATABASE_PATH` takes priority. At startup GARUDA creates the parent directory, SQLite database file, and all required tables automatically. Back up the volume before migrations or destructive database operations.
 
 ## Local development
 
