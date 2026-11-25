@@ -1,7 +1,10 @@
 from aiogram import Router
 from aiogram.dispatcher.event.bases import UNHANDLED
+from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import CommandStart
 from aiogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton
+
+from ..config import Settings
 
 router = Router(name="private_start")
 
@@ -38,8 +41,21 @@ def build_start_text() -> str:
     )
 
 
+async def send_start_ui(message: Message, image_url: str | None = None) -> None:
+    caption = build_start_text()
+    keyboard = build_start_keyboard()
+    if image_url:
+        try:
+            await message.answer_photo(image_url, caption=caption, reply_markup=keyboard)
+            return
+        except TelegramAPIError:
+            # A stale/non-direct image URL must not break the /start command.
+            pass
+    await message.answer(caption, reply_markup=keyboard)
+
+
 @router.message(CommandStart())
 async def start_handler(message: Message) -> None:
     if message.chat.type != "private":
         return UNHANDLED
-    await message.answer(build_start_text(), reply_markup=build_start_keyboard())
+    await send_start_ui(message, Settings().start_image_url)
