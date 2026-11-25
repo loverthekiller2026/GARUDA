@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import html
 import logging
+import re
+import time
 
 import aiosqlite
 from aiogram import F, Router
@@ -12,6 +14,7 @@ from aiogram.types import Message
 router = Router(name="chatbot")
 chatbot_service = None
 _bot_identity = None
+_last_request: dict[tuple[int, int], float] = {}
 log = logging.getLogger(__name__)
 
 
@@ -51,6 +54,12 @@ async def _set_enabled(chat_id: int, enabled: bool) -> None:
 
 
 async def _respond(message: Message, prompt: str) -> None:
+    if message.from_user:
+        key = (message.chat.id, message.from_user.id)
+        now = time.monotonic()
+        if now - _last_request.get(key, 0.0) < 3:
+            return
+        _last_request[key] = now
     if not prompt.strip():
         await message.reply("എന്താണ് ചോദിക്കാനുള്ളത്?")
         return
@@ -130,5 +139,5 @@ async def group_chat(message: Message) -> None:
         return
     prompt = text
     if mentioned and _bot_identity.username:
-        prompt = prompt.replace(f"@{_bot_identity.username}", "").strip()
+        prompt = re.sub(rf"@{re.escape(_bot_identity.username)}\\b", "", prompt, flags=re.IGNORECASE).strip()
     await _respond(message, prompt)
