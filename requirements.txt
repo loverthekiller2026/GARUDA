@@ -10,3 +10,6 @@ ntgcalls>=2.2.4,<3.0.0
 py-yt-search==0.6.2
 aiohttp>=3.10,<4.0
 aiofiles>=24.1,<26.0
+
+# Chess rules and legal move validation
+python-chess>=1.999,<2.0
