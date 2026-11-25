@@ -187,7 +187,7 @@ class NewsFeedService:
                     new_entries.append(entry)
                 if not new_entries:
                     continue
-                for entry in reversed(new_entries[-5:]):
+                for entry in reversed(new_entries[:5]):
                     title = html.escape(entry["title"])
                     summary = html.escape(entry["summary"])
                     link = html.escape(entry["link"], quote=True)
