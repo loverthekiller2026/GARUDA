@@ -135,7 +135,7 @@ query parameter names:
 - Audio: `GET {SHRUTHI_API_URL}/download?url={video_id}&type=audio&api_key={key}`
 - Video: `GET {SHRUTHI_API_URL}/download?url={video_id}&type=video&api_key={key}`
 - Voice playback: Pyrogram StringSession + PyTgCalls
-- Commands: `/play`, `/vplay`, `/pause`, `/resume`, `/skip`, `/stop`, `/queue`
+- Commands: `/play`, `/vplay`, `/download`, `/karaoke`, `/radio`, `/pause`, `/resume`, `/skip`, `/stop`, `/queue`
 
 Railway variables for this plugin:
 
@@ -149,3 +149,14 @@ The API key is intentionally read from an environment variable instead of being
 copied into source code. The assistant account must be a member of the target
 group and have permission to join/manage its voice chat. The bot itself must
 also be present in the group. Keep the StringSession and API key private.
+
+
+### Additional Music commands
+
+- `/download <song or YouTube URL>` — search YouTube and send the extracted audio file to the group.
+- `/karaoke <song or YouTube URL>` — create an approximate instrumental using FFmpeg center-channel vocal cancellation. This is **not AI stem separation**; centered vocals are reduced, but vocals may remain and sound quality depends on the original mix.
+- `/radio` — show the Kerala-origin Akashvani station list.
+- `/radio thrissur`, `/radio kochi`, `/radio manjeri` — start a station in the group's voice chat.
+- `/radio stop` — stop radio/music playback (group admin only).
+
+The radio catalogue contains Kerala Akashvani/Prasar Bharati stations. Station names and Kerala state listings are cross-checked against the [official Akashvani live-radio directory](https://akashvani.gov.in/radio/live.php); direct HLS relay URLs are sourced from the [Akashvani station stream catalogue](https://github.com/codito/akashvani/blob/master/stations.json). Stream providers can change endpoints or availability, so each station still requires a live Telegram voice-chat check before production use.
