@@ -289,7 +289,7 @@ The first pass uses URL/domain heuristics (shorteners, IP-address links, punycod
 ### Management — Global bans and warnings
 
 - `/gban USER_ID [reason]` — add the user to GARUDA's shared ban registry and attempt to ban them in every tracked group where the bot has permission.
-- `/ungban USER_ID` — remove the registry entry and attempt to unban across tracked groups.
+- `/ungban USER_ID` — remove the registry entry and unban only groups where GARUDA itself applied the ban; pre-existing local admin bans are preserved.
 - `/gbanlist` — show the latest 30 global-ban entries.
 - `/warnings USER_ID` — show a user's warning count in this group.
 - `/resetwarns USER_ID` — clear their warning count.
