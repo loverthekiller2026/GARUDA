@@ -28,7 +28,8 @@ class MusicService:
         self.client: Client | None = None
         self.calls: PyTgCalls | None = None
         self.queues: dict[int, list[dict]] = {}
-        self.playing: set[int] = set()\n        self.generations: dict[int, int] = {}
+        self.playing: set[int] = set()
+        self.generations: dict[int, int] = {}
         self.locks: dict[int, asyncio.Lock] = {}
         self.download_dir = Path(settings.music_download_dir)
         self.api_url = settings.shruthi_api_url.rstrip("/")
@@ -172,9 +173,13 @@ class MusicService:
             if not self.calls:
                 raise RuntimeError("Music assistant is not configured. Set Pyrogram StringSession and Shruthi API key.")
             song = queue[0]
+            generation = self.generations.get(chat_id, 0)
             self.playing.add(chat_id)
             try:
                 media_path = await self.resolve(song)
+                if self.generations.get(chat_id, 0) != generation or not queue or queue[0] is not song:
+                    self.playing.discard(chat_id)
+                    return
                 if song.get("video"):
                     stream = MediaStream(
                         media_path,
@@ -196,6 +201,8 @@ class MusicService:
                 song["status"] = "playing"
                 log.info("Now playing in %s: %s", chat_id, song.get("title"))
             except Exception:
+                if queue and queue[0] is song:
+                    queue.pop(0)
                 self.playing.discard(chat_id)
                 raise
 
