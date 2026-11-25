@@ -175,7 +175,7 @@ def uno_play(state: dict[str, Any], player_id: int, card_index: int, chosen_colo
     active_color = state.get("chosen_color") or top_color
     if color != "Wild" and color != active_color and value != top_value:
         raise ValueError("Play a matching colour, number/action, or wild card.")
-    if value == "Wild Draw Four" and any(c.startswith(top_color + ":") for c in hand):
+    if value == "Wild Draw Four" and any(c.startswith(active_color + ":") for c in hand):
         raise ValueError("Wild Draw Four can only be played when you have no card of the current colour.")
     if color == "Wild":
         if chosen_color not in UNO_COLORS:
@@ -193,7 +193,7 @@ def uno_play(state: dict[str, Any], player_id: int, card_index: int, chosen_colo
     if value == "Reverse":
         state["direction"] *= -1
         if n == 2:
-            state["turn"] = (state["turn"] + 1) % n
+            state["turn"] = state["turn"]
         else:
             state["turn"] = (state["turn"] + state["direction"]) % n
     elif value == "Skip":
