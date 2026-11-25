@@ -64,7 +64,7 @@ async def global_ban(message: Message) -> None:
         return
     parts = (message.text or "").split(maxsplit=2)
     if message.reply_to_message:
-        reason = parts[1] if len(parts) > 1 else "Global group ban"
+        reason = " ".join(parts[1:]) if len(parts) > 1 else "Global group ban"
     else:
         reason = parts[2] if len(parts) > 2 else "Global group ban"
     await _register_group(message.chat.id, message.chat.title or "")
