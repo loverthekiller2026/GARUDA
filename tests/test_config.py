@@ -20,3 +20,13 @@ def test_database_path_takes_precedence_over_database_alias(monkeypatch):
     monkeypatch.setenv("DATABASE", "/tmp/garuda-alias.sqlite3")
     settings = Settings(_env_file=None, bot_token="x" * 30)
     assert settings.database_path == "/tmp/garuda-path.sqlite3"
+
+
+def test_command_ui_image_variables_are_loaded(monkeypatch):
+    monkeypatch.setenv("START_IMAGE_URL", "https://example.com/start.jpg")
+    monkeypatch.setenv("PING_IMAGE_URL", "https://example.com/ping.jpg")
+    monkeypatch.setenv("HELP_IMAGE_URL", "https://example.com/help.jpg")
+    settings = Settings(_env_file=None, bot_token="x" * 30)
+    assert settings.start_image_url == "https://example.com/start.jpg"
+    assert settings.ping_image_url == "https://example.com/ping.jpg"
+    assert settings.help_image_url == "https://example.com/help.jpg"
