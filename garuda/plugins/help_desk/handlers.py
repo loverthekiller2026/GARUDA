@@ -77,8 +77,8 @@ async def open_ticket(message: Message) -> None:
         await message.answer("❌ Ticket database unavailable.")
         return
     subject = (message.text or "").partition(" ")[2].strip()
-    if not subject or len(subject) > 700:
-        await message.answer("ഉപയോഗം: <code>/ticket Describe your issue here</code> (700 characters വരെ)")
+    if not subject or len(subject) > 600:
+        await message.answer("ഉപയോഗം: <code>/ticket Describe your issue here</code> (600 characters വരെ)")
         return
     support_chat_id = await _support_group_id()
     if support_chat_id is None:
@@ -142,8 +142,8 @@ async def user_ticket_message(message: Message) -> None:
         await message.answer("ഉപയോഗം: <code>/ticketmsg ticket_id your message</code>")
         return
     ticket_id, body = int(args[1]), args[2].strip()
-    if not body or len(body) > 700:
-        await message.answer("Message 1–700 characters ആയിരിക്കണം.")
+    if not body or len(body) > 600:
+        await message.answer("Message 1–600 characters ആയിരിക്കണം.")
         return
     ticket = await _ticket(ticket_id)
     if not ticket or ticket[1] != message.from_user.id:
@@ -182,8 +182,8 @@ async def support_ticket_reply(message: Message) -> None:
         await message.reply("ഉപയോഗം: <code>/ticketreply ticket_id your reply</code>")
         return
     ticket_id, body = int(args[1]), args[2].strip()
-    if not body or len(body) > 700:
-        await message.reply("Reply 1–700 characters ആയിരിക്കണം.")
+    if not body or len(body) > 600:
+        await message.reply("Reply 1–600 characters ആയിരിക്കണം.")
         return
     ticket = await _ticket(ticket_id)
     if not ticket or ticket[2] != message.chat.id:
