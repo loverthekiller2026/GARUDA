@@ -10,8 +10,10 @@ META_VERSION = os.getenv("META_GRAPH_API_VERSION", "v27.0")
 
 class SMFeedService:
     """Poll official YouTube Data API, Instagram Graph API and Facebook Graph API."""
-    def __init__(self, bot: Bot, database_path: str):
+    def __init__(self, bot: Bot, database_path: str, settings=None):
         self.bot, self.database_path = bot, database_path
+        self.settings = settings
+        self.meta_version = getattr(settings, "meta_graph_api_version", None) or os.getenv("META_GRAPH_API_VERSION", "v27.0")
         self._task = None
         self._http = None
 
@@ -54,7 +56,7 @@ class SMFeedService:
 
     async def fetch_latest(self, platform, source_id):
         if platform == "youtube":
-            key = os.getenv("SMFEED_YOUTUBE_API_KEY", "").strip()
+            key = (getattr(self.settings, "smfeed_youtube_api_key", None) or os.getenv("SMFEED_YOUTUBE_API_KEY", "")).strip()
             if not key: raise RuntimeError("Railway Variable SMFEED_YOUTUBE_API_KEY set ചെയ്യുക.")
             ch = await self._get("https://www.googleapis.com/youtube/v3/channels", {"part":"contentDetails","id":source_id,"key":key})
             channels = ch.get("items", [])
@@ -67,16 +69,16 @@ class SMFeedService:
                 if vid: out.append({"id":vid,"title":sn.get("title","New video"),"url":"https://www.youtube.com/watch?v="+vid,"description":sn.get("description","")[:240]})
             return out
         if platform == "instagram":
-            token = os.getenv("SMFEED_INSTAGRAM_ACCESS_TOKEN", "").strip()
+            token = (getattr(self.settings, "smfeed_instagram_access_token", None) or os.getenv("SMFEED_INSTAGRAM_ACCESS_TOKEN", "")).strip()
             if not token: raise RuntimeError("Railway Variable SMFEED_INSTAGRAM_ACCESS_TOKEN set ചെയ്യുക.")
-            data = await self._get(f"https://graph.instagram.com/{META_VERSION}/{source_id}/media", {"fields":"id,caption,media_type,permalink,timestamp","limit":10,"access_token":token})
+            data = await self._get(f"https://graph.instagram.com/{self.meta_version}/{source_id}/media", {"fields":"id,caption,media_type,permalink,timestamp","limit":10,"access_token":token})
             out = []
             for x in data.get("data", []):
                 link = x.get("permalink")
                 if x.get("id") and link and urlparse(link).scheme == "https":
                     out.append({"id":x["id"],"title":(x.get("caption") or "New Instagram post")[:180],"url":link,"description":x.get("media_type","")})
             return out
-        token = os.getenv("SMFEED_FACEBOOK_PAGE_ACCESS_TOKEN", "").strip()
+        token = (getattr(self.settings, "smfeed_facebook_page_access_token", None) or os.getenv("SMFEED_FACEBOOK_PAGE_ACCESS_TOKEN", "")).strip()
         if not token: raise RuntimeError("Railway Variable SMFEED_FACEBOOK_PAGE_ACCESS_TOKEN set ചെയ്യുക.")
         data = await self._get(f"https://graph.facebook.com/{META_VERSION}/{source_id}/feed", {"fields":"id,message,permalink_url,created_time","limit":10,"access_token":token})
         out = []
