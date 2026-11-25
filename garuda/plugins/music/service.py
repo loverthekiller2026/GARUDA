@@ -237,6 +237,26 @@ class MusicService:
         except Exception:
             log.exception("Unable to start next queued track in %s", chat_id)
 
+
+    async def play_radio(self, chat_id: int, stream_url: str, station_name: str) -> None:
+        """Replace current playback with a live radio HLS stream."""
+        if not self.calls:
+            raise RuntimeError("Music assistant is not running.")
+        self.generations[chat_id] = self.generations.get(chat_id, 0) + 1
+        self.queues.pop(chat_id, None)
+        self.playing.add(chat_id)
+        stream = MediaStream(
+            stream_url,
+            audio_parameters=AudioQuality.HIGH,
+            video_flags=MediaStream.Flags.IGNORE,
+        )
+        try:
+            await self.calls.play(chat_id, stream)
+        except NoActiveGroupCall:
+            await self._ensure_voice_chat(chat_id)
+            await self.calls.play(chat_id, stream)
+        log.info("Radio started in %s: %s", chat_id, station_name)
+
     async def pause(self, chat_id: int) -> None:
         if not self.calls:
             raise RuntimeError("Music assistant is not running.")
