@@ -20,6 +20,8 @@ from .plugins.spam_words import router as spam_words_router
 from .plugins.spam_words import handlers as spam_words_handlers
 from .plugins.welcome_goodbye import router as welcome_goodbye_router
 from .plugins.welcome_goodbye import handlers as welcome_goodbye_handlers
+from .plugins.smart_poll import router as smart_poll_router
+from .plugins.smart_poll import handlers as smart_poll_handlers
 
 
 async def main() -> None:
@@ -38,6 +40,7 @@ async def main() -> None:
     dispatcher.include_router(vc_management_router)
     dispatcher.include_router(spam_words_router)
     dispatcher.include_router(welcome_goodbye_router)
+    dispatcher.include_router(smart_poll_router)
     register_plugins(dispatcher)
 
     music_runtime.music_service = MusicService(settings)
@@ -45,6 +48,7 @@ async def main() -> None:
     vc_management_handlers.vc_guard_service = vc_guard_service
     spam_words_handlers.database_path = settings.database_path
     welcome_goodbye_handlers.database_path = settings.database_path
+    smart_poll_handlers.database_path = settings.database_path
 
     async def on_startup() -> None:
         try:
