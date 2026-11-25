@@ -56,7 +56,7 @@ Built and Managed by GPT and Team PANDAVAAS
 </p>
 ## Project status
 
-The repository contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 14 plugins. The Music plugin now includes YouTube search, Shruthi API downloads, voice-chat audio/video playback, queue controls, audio download, FFmpeg-based karaoke approximation, and a Kerala radio station catalogue. Management, VC Guard, Spam Words, Welcome & Goodbye, and Smart Poll have initial implementations; the other plugin directories remain scaffolding. Do not call the bot production-ready until automated tests, dependency/API checks, and live Telegram voice-chat tests pass.
+The repository contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 14 plugins. The Music plugin now includes YouTube search, Shruthi API downloads, voice-chat audio/video playback, queue controls, audio download, FFmpeg-based karaoke approximation, and a Kerala radio station catalogue. Management, VC Guard, Spam Words, Welcome & Goodbye, Smart Poll, and Help Desk have initial implementations; the other plugin directories remain scaffolding. Do not call the bot production-ready until automated tests, dependency/API checks, and live Telegram voice-chat tests pass.
 
 ## Stack
 
@@ -209,3 +209,15 @@ Supported placeholders: `{first_name}`, `{full_name}`, `{username}`, `{user_id}`
 - `/pollinfo` — reply to a poll to display the vote counts currently available in that message update.
 
 Telegram allows 2–10 options per poll. Election polls are non-anonymous, so voters' choices are visible according to Telegram's poll behavior.
+
+
+## Help Desk & Ticket System (Plugin 14)
+
+1. In the support group, a group admin sends `/ticketsetup` once.
+2. Users open a private ticket with the bot: `/ticket describe your issue`.
+3. Users can add details with `/ticketmsg ticket_id message`.
+4. Support admins reply in the support group with `/ticketreply ticket_id message`.
+5. Either the ticket owner (in DM) or a support-group admin can close it with `/ticketclose ticket_id`.
+6. Users can view their last ten tickets with `/mytickets`.
+
+The bot must be able to send messages in the support group and initiate private messages to users who have started the bot. A user can have at most three open tickets at a time.
