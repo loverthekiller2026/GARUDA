@@ -9,6 +9,7 @@ from aiogram.filters import Command
 from aiogram.types import Message
 
 from . import service as music_runtime
+from .radio import RADIO_STATIONS
 
 router = Router(name="music")
 log = logging.getLogger(__name__)
@@ -180,3 +181,37 @@ async def karaoke_command(message: Message) -> None:
         log.exception("Karaoke generation failed")
         await status.edit_text(f"❌ Karaoke തയ്യാറാക്കാനായില്ല: <code>{html.escape(str(exc)[:220])}</code>")
 
+
+
+@router.message(Command("radio"))
+async def radio_command(message: Message) -> None:
+    if message.chat.type not in {"group", "supergroup"}:
+        await message.answer("⚠️ Radio group-ൽ മാത്രം ഉപയോഗിക്കാം.")
+        return
+    argument = (message.text or "").partition(" ")[2].strip().lower()
+    if not argument:
+        lines = ["📻 <b>GARUDA Kerala Malayalam Radio</b>", "Station തിരഞ്ഞെടുക്കാൻ: <code>/radio station_id</code>", ""]
+        lines.extend(f"• <code>{key}</code> — {html.escape(item['name'])}" for key, item in RADIO_STATIONS.items())
+        lines.append("\n⏹️ Stop: <code>/radio stop</code> (Admin)")
+        await message.reply("\n".join(lines))
+        return
+    if argument in {"stop", "off"}:
+        if not await _admin_only(message):
+            return
+        try:
+            await _service().stop_chat(message.chat.id)
+            await message.reply("⏹️ Radio / music playback stopped.")
+        except Exception as exc:
+            await message.reply(f"❌ Radio stop failed: <code>{html.escape(str(exc)[:180])}</code>")
+        return
+    station = RADIO_STATIONS.get(argument)
+    if station is None:
+        await message.reply("❓ Station ID ശരിയല്ല. <code>/radio</code> അയച്ച് list കാണുക.")
+        return
+    status = await message.reply(f"📻 <b>{html.escape(station['name'])}</b> connect ചെയ്യുന്നു…")
+    try:
+        await _service().play_radio(message.chat.id, station["url"], station["name"])
+        await status.edit_text(f"📻 <b>{html.escape(station['name'])}</b> ഇപ്പോൾ Voice Chat-ൽ live ആണ്.")
+    except Exception as exc:
+        log.exception("Radio playback failed")
+        await status.edit_text(f"❌ Radio start പരാജയപ്പെട്ടു: <code>{html.escape(str(exc)[:220])}</code>")
