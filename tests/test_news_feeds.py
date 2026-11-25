@@ -1,0 +1,25 @@
+import pytest
+
+from garuda.plugins.news_feeds.service import parse_feed_xml, validate_feed_url
+
+
+def test_parse_rss_feed():
+    xml = b"""<rss><channel><title>Kerala News</title><item><title>Headline</title><link>https://example.com/story</link><guid>item-1</guid><description><![CDATA[<p>Short summary</p>]]></description></item></channel></rss>"""
+    name, entries = parse_feed_xml(xml)
+    assert name == "Kerala News"
+    assert entries[0]["id"] == "item-1"
+    assert entries[0]["title"] == "Headline"
+    assert entries[0]["summary"] == "Short summary"
+
+
+def test_parse_atom_feed():
+    xml = b"""<feed xmlns="http://www.w3.org/2005/Atom"><title>Atom News</title><entry><id>entry-1</id><title>Atom Headline</title><link href="https://example.com/atom"/></entry></feed>"""
+    name, entries = parse_feed_xml(xml)
+    assert name == "Atom News"
+    assert entries[0]["link"] == "https://example.com/atom"
+
+
+def test_only_https_feed_urls_are_accepted():
+    assert validate_feed_url("https://example.com/rss.xml") == "https://example.com/rss.xml"
+    with pytest.raises(ValueError):
+        validate_feed_url("http://example.com/rss.xml")
