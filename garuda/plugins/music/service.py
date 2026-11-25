@@ -43,8 +43,7 @@ class MusicService:
             log.warning("Music disabled: Pyrogram API_ID/API_HASH/StringSession are not configured.")
             return
         if not self.api_key:
-            log.warning("Music disabled: SHRUTHI_API_KEY is not configured.")
-            return
+            log.warning("Music downloads/playback disabled: SHRUTHI_API_KEY is not configured; MTProto client will still start for VC Guard.")
         self.download_dir.mkdir(parents=True, exist_ok=True)
         self.client = Client(
             "garuda_music_assistant",
@@ -95,6 +94,8 @@ class MusicService:
         }
 
     async def _download(self, url: str, kind: str) -> str:
+        if not self.api_key:
+            raise RuntimeError("SHRUTHI_API_KEY is not configured.")
         vid = self.video_id(url)
         if not vid or len(vid) < 3:
             raise ValueError("Invalid YouTube video ID.")
