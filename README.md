@@ -1,6 +1,8 @@
-<p align="center">
-  <img src="https://files.catbox.moe/ber2l1.jfif" alt="GARUDA Official Poster" width="100%">
-</p>
+<div align="center">
+
+<img src="https://files.catbox.moe/ber2l1.jfif" width="100%" height="500">
+
+</div>
 
 <h1 align="center">🦅 GARUDA 🦅</h1>
 
