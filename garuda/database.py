@@ -17,6 +17,14 @@ CREATE TABLE IF NOT EXISTS user_warnings (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_warnings_chat_user ON user_warnings(chat_id, user_id);
+CREATE TABLE IF NOT EXISTS chatbot_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  chat_id INTEGER NOT NULL,
+  role TEXT NOT NULL,
+  content TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_chatbot_history ON chatbot_messages(chat_id, id);
 CREATE TABLE IF NOT EXISTS member_activity (
   chat_id INTEGER NOT NULL,
   user_id INTEGER NOT NULL,
