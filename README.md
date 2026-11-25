@@ -94,6 +94,9 @@ Create a Railway project from this GitHub repository and deploy from **main**. I
 | `BOT_OWNER_ID` | Required for Help Desk setup | Your numeric Telegram user ID. Only this owner can set the global support group with `/ticketsetup`. Obtain it from a trusted Telegram ID utility bot and verify the returned ID. |
 | `DATABASE_PATH` (or `DATABASE`) | Yes on Railway | Set `/data/garuda.sqlite3`. `DATABASE_PATH` is preferred; `DATABASE` is accepted as an alias if that is the variable name you already use. If both are set, `DATABASE_PATH` wins. Attach a Railway Volume mounted at `/data`; without persistent storage SQLite data can be lost when the container is replaced. |
 | `LOG_LEVEL` | Optional | Usually `INFO`; use `DEBUG` only temporarily for troubleshooting. |
+| `START_IMAGE_URL` | Optional | Direct, publicly accessible image URL shown with `/start` in private chat. |
+| `PING_IMAGE_URL` | Optional | Direct, publicly accessible image URL shown with `/ping`. |
+| `HELP_IMAGE_URL` | Optional | Direct, publicly accessible image URL shown with `/help` in private and group chats. |
 | `CHATBOT_API_URL` | Chat Bot | OpenAI-compatible chat-completions endpoint from your chosen AI provider. |
 | `CHATBOT_API_KEY` | Chat Bot | API key issued by that provider; keep it secret. |
 | `CHATBOT_MODEL` | Chat Bot | Exact model identifier supported by the provider. |
@@ -299,9 +302,11 @@ A GARUDA global ban is **not** a Telegram-wide ban. It applies only to groups wh
 
 ## Interface layout
 
-- Private `/start`: GARUDA dashboard with section buttons and back navigation.
-- Private `/help`: detailed private help panel with dashboard navigation.
-- Group `/help`: compact group command panel.
+- Private `/start`: GARUDA dashboard with section buttons and back navigation; optional `START_IMAGE_URL` photo.
+- `/ping`: online response with optional `PING_IMAGE_URL` photo.
+- Private `/help`: detailed private help panel with dashboard navigation; optional `HELP_IMAGE_URL` photo.
+- Group `/help`: compact group command panel; optional `HELP_IMAGE_URL` photo.
+- If an image URL is missing or Telegram cannot fetch it, the command falls back to its text message.
 - Group moderation, playback, alerts and ticket messages use short status-style replies; private chatbot/ticket conversations use their own DM presentation.
 
 
