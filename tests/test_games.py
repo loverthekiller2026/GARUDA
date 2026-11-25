@@ -1,4 +1,5 @@
 import chess
+import pytest
 
 from garuda.plugins.games.service import (
     blackjack_value,
@@ -44,3 +45,14 @@ def test_blackjack_aces_are_soft_then_reduce_to_one():
     assert len(state["player"]) == 2
     assert len(state["dealer"]) == 2
     assert len(state["deck"]) == 48
+
+
+
+def test_ludo_rejects_move_without_roll_and_invalid_token():
+    state = new_ludo([{"id": 1, "name": "A"}, {"id": 2, "name": "B"}])
+    with pytest.raises(ValueError):
+        ludo_move(state, 0)
+    state["dice"] = 6
+    state["rolled"] = True
+    with pytest.raises(ValueError):
+        ludo_move(state, 4)
