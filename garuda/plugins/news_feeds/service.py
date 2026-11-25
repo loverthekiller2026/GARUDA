@@ -5,6 +5,7 @@ import html
 import ipaddress
 import logging
 import re
+import socket
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from urllib.parse import urlparse
@@ -19,6 +20,26 @@ DEFAULT_FEEDS = (
     ("OneIndia Malayalam", "https://malayalam.oneindia.com/rss/feeds/malayalam-news-fb.xml"),
     ("Janabhoomi Kerala", "https://janabhoominews.com/rss/category/kerala"),
 )
+
+
+class _PublicDNSResolver(aiohttp.abc.AbstractResolver):
+    """Resolve feed hosts and reject any private, loopback or reserved address."""
+
+    def __init__(self):
+        self._resolver = aiohttp.resolver.DefaultResolver()
+
+    async def resolve(self, host, port=0, family=socket.AF_INET):
+        records = await self._resolver.resolve(host, port, family)
+        if not records:
+            raise OSError(f"Feed host {host!r} did not resolve.")
+        for record in records:
+            address = ipaddress.ip_address(record["host"])
+            if not address.is_global:
+                raise OSError(f"Feed host {host!r} resolves to a non-public IP address.")
+        return records
+
+    async def close(self):
+        await self._resolver.close()
 
 
 class _TextExtractor(HTMLParser):
@@ -122,7 +143,11 @@ class NewsFeedService:
 
     async def fetch_feed(self, url: str) -> tuple[str, list[dict[str, str]]]:
         timeout = aiohttp.ClientTimeout(total=20, connect=8)
-        async with aiohttp.ClientSession(timeout=timeout) as session:
+        connector = aiohttp.TCPConnector(
+            resolver=_PublicDNSResolver(),
+            use_dns_cache=False,
+        )
+        async with aiohttp.ClientSession(timeout=timeout, connector=connector) as session:
             async with session.get(
                 url,
                 headers={"User-Agent": "GARUDA-NewsBot/1.0", "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml"},
