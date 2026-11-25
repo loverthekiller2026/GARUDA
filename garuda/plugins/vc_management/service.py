@@ -91,7 +91,11 @@ class VCGuardService:
             return None
         peer = await client.resolve_peer(chat_id)
         if isinstance(peer, InputPeerChannel):
-            full = await client.invoke(\n                GetFullChannel(\n                    channel=InputChannel(channel_id=peer.channel_id, access_hash=peer.access_hash)\n                )\n            )
+            full = await client.invoke(
+                GetFullChannel(
+                    channel=InputChannel(channel_id=peer.channel_id, access_hash=peer.access_hash)
+                )
+            )
         else:
             full = await client.invoke(GetFullChat(chat_id=peer.chat_id))
         call = getattr(full.full_chat, "call", None)
