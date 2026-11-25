@@ -1,12 +1,12 @@
 
 <h1 align="center">🦅 GARUDA 🦅</h1>
 <div align="center">
-  <img src="https://files.catbox.moe/ber2l1.jfif" alt="GARUDA Official Poster" width="100%">
-</div>
+
+<img src="https://files.catbox.moe/f084wg.png" alt="ShizuMusic" width="100%">
 <p align="center">
   <b>ADVANCED TELEGRAM GROUP MANAGEMENT & VOICE CHAT PLAYER</b>
 </p>
-
+</dev>
 <p align="center">
   <i>"To Not Show The Power"</i>
 </p>
