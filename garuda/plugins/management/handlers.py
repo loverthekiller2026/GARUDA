@@ -185,3 +185,34 @@ async def warn_user(message: Message) -> None:
         count = (await cursor.fetchone())[0]
         await db.commit()
     await message.answer(f"⚠️ <code>{target}</code>-ന് warning നൽകി. ആകെ warnings: <b>{count}</b>.")
+
+
+@router.message(Command("warnings"))
+async def list_warnings(message: Message) -> None:
+    if not await _guard(message):
+        return
+    target = await _target(message)
+    if not target:
+        await message.reply("ഒരു user message reply ചെയ്ത് <code>/warnings</code> അല്ലെങ്കിൽ <code>/warnings USER_ID</code> ഉപയോഗിക്കുക.")
+        return
+    async with aiosqlite.connect(database_path or "/data/garuda.sqlite3") as db:
+        cursor = await db.execute(
+            "SELECT COUNT(*) FROM user_warnings WHERE chat_id=? AND user_id=?",
+            (message.chat.id, target),
+        )
+        count = int((await cursor.fetchone())[0])
+    await message.reply(f"⚠️ User <code>{target}</code> — warnings: <b>{count}</b>")
+
+
+@router.message(Command("resetwarns"))
+async def reset_warnings(message: Message) -> None:
+    if not await _guard(message):
+        return
+    target = await _target(message)
+    if not target:
+        await message.reply("ഉപയോഗം: <code>/resetwarns USER_ID</code> അല്ലെങ്കിൽ user message reply ചെയ്യുക.")
+        return
+    async with aiosqlite.connect(database_path or "/data/garuda.sqlite3") as db:
+        await db.execute("DELETE FROM user_warnings WHERE chat_id=? AND user_id=?", (message.chat.id, target))
+        await db.commit()
+    await message.reply(f"🧹 <code>{target}</code>-ന്റെ warnings reset ചെയ്തു.")
