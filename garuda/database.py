@@ -17,6 +17,12 @@ CREATE TABLE IF NOT EXISTS user_warnings (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_warnings_chat_user ON user_warnings(chat_id, user_id);
+CREATE TABLE IF NOT EXISTS global_bans (
+  user_id INTEGER PRIMARY KEY,
+  reason TEXT NOT NULL DEFAULT '',
+  issued_by INTEGER,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS trusted_domains (
   chat_id INTEGER NOT NULL,
   domain TEXT NOT NULL,
