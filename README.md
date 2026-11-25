@@ -286,3 +286,11 @@ The first pass uses URL/domain heuristics (shorteners, IP-address links, punycod
 - `/resetwarns USER_ID` — clear their warning count.
 
 A GARUDA global ban is **not** a Telegram-wide ban. It applies only to groups where this bot is present and has the required admin permission. Groups are tracked when the bot joins or receives group messages.
+
+
+## Interface layout
+
+- Private `/start`: GARUDA dashboard with section buttons and back navigation.
+- Private `/help`: detailed private help panel with dashboard navigation.
+- Group `/help`: compact group command panel.
+- Group moderation, playback, alerts and ticket messages use short status-style replies; private chatbot/ticket conversations use their own DM presentation.
