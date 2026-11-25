@@ -103,7 +103,7 @@ Create a Railway project from this GitHub repository and deploy from **main**. I
 - Do not use YouTube cookies or browser-cookie exports. A cookies file is not part of the default design.
 - `PYROGRAM_API_ID`, `PYROGRAM_API_HASH`, and `PYROGRAM_SESSION_STRING` are separate credentials; the session string does not replace the API ID/hash.
 - Generate the session locally, keep it private, and add it directly to Railway Variables. Never commit it to GitHub.
-- Shruthi API endpoint/authentication details must be confirmed from its official documentation before implementing extraction, downloads, or VC streaming. Do not guess endpoints or keys.
+- The current Music implementation uses the Shruthi `/download` endpoint and its `url`, `type`, and `api_key` query parameters as found in the supplied ShizuMusic implementation. Keep the key only in Railway Variables; never hardcode it or commit it.
 
 ## Railway storage
 
