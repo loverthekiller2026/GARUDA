@@ -6,7 +6,7 @@ import logging
 from aiogram import Router
 from aiogram.enums import ChatMemberStatus
 from aiogram.filters import Command
-from aiogram.types import Message
+from aiogram.types import FSInputFile, Message
 
 from . import service as music_runtime
 from .radio import RADIO_STATIONS
@@ -138,7 +138,7 @@ async def download_command(message: Message) -> None:
         path = await service.resolve(song)
         await message.bot.send_audio(
             chat_id=message.chat.id,
-            audio=path,
+            audio=FSInputFile(path),
             title=song["title"][:64],
             caption=f"📥 <b>{html.escape(song['title'])}</b>\nGARUDA YouTube Download",
             reply_to_message_id=message.message_id,
@@ -168,7 +168,7 @@ async def karaoke_command(message: Message) -> None:
         instrumental = await make_karaoke(source)
         await message.bot.send_audio(
             chat_id=message.chat.id,
-            audio=instrumental,
+            audio=FSInputFile(instrumental),
             title=f"{song['title']} (Karaoke)"[:64],
             caption=(
                 f"🎤 <b>{html.escape(song['title'])}</b>\n"
