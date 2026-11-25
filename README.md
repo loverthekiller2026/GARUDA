@@ -56,7 +56,7 @@ Built and Managed by GPT and Team PANDAVAAS
 </p>
 ## Project status
 
-The repository contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 14 plugins. The Music plugin now includes YouTube search, Shruthi API downloads, voice-chat audio/video playback, queue controls, audio download, FFmpeg-based karaoke approximation, and a Kerala radio station catalogue. Management, VC Guard, Spam Words, Welcome & Goodbye, Smart Poll, and Help Desk have initial implementations; the other plugin directories remain scaffolding. Do not call the bot production-ready until automated tests, dependency/API checks, and live Telegram voice-chat tests pass.
+The repository contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 14 plugins. The Music plugin now includes YouTube search, Shruthi API downloads, voice-chat audio/video playback, queue controls, audio download, FFmpeg-based karaoke approximation, and a Kerala radio station catalogue. Management, VC Guard, Spam Words, Welcome & Goodbye, Smart Poll, Help Desk, and Inactive Members have initial implementations; the other plugin directories remain scaffolding. Do not call the bot production-ready until automated tests, dependency/API checks, and live Telegram voice-chat tests pass.
 
 ## Stack
 
@@ -221,3 +221,13 @@ Telegram allows 2–10 options per poll. Election polls are non-anonymous, so vo
 6. Users can view their last ten tickets with `/mytickets`.
 
 The bot must be able to send messages in the support group and initiate private messages to users who have started the bot. A user can have at most three open tickets at a time.
+
+
+## Inactive Members Warning (Plugin 8)
+
+- `/inactive on` — start tracking messages from this point forward.
+- `/inactive off` — disable tracking and warnings.
+- `/inactive status` — show tracking state and number of tracked users.
+- `/inactive check` — run a manual inactivity check (group admins only).
+
+The scheduler warns tracked members after seven days without a message. Telegram Bot API does not provide a complete historical member activity list, so users who never sent a message after this feature was enabled cannot be reliably classified as inactive. This feature starts learning activity only after it is turned on.
