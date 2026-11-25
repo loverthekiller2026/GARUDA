@@ -39,7 +39,10 @@ async def main() -> None:
     vc_management_handlers.vc_guard_service = vc_guard_service
 
     async def on_startup() -> None:
-        await music_runtime.music_service.start()
+        try:
+            await music_runtime.music_service.start()
+        except Exception:
+            logging.exception("Music/MTProto client startup failed; bot polling will continue.")
         await vc_guard_service.start()
 
     async def on_shutdown() -> None:
