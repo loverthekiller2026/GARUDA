@@ -56,7 +56,7 @@ Built and Managed by GPT and Team PANDAVAAS
 </p>
 ## Project status
 
-The repository contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 14 plugins. The Music plugin now includes YouTube search, Shruthi API downloads, voice-chat audio/video playback, queue controls, audio download, FFmpeg-based karaoke approximation, and a Kerala radio station catalogue. Management commands are partially implemented; the other plugin directories remain scaffolding. Do not call the bot production-ready until automated tests, dependency/API checks, and live Telegram voice-chat tests pass.
+The repository contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 14 plugins. The Music plugin now includes YouTube search, Shruthi API downloads, voice-chat audio/video playback, queue controls, audio download, FFmpeg-based karaoke approximation, and a Kerala radio station catalogue. Management and VC Guard commands are partially implemented; the other plugin directories remain scaffolding. Do not call the bot production-ready until automated tests, dependency/API checks, and live Telegram voice-chat tests pass.
 
 ## Stack
 
@@ -160,3 +160,18 @@ also be present in the group. Keep the StringSession and API key private.
 - `/radio stop` — stop radio/music playback (group admin only).
 
 The radio catalogue contains Kerala Akashvani/Prasar Bharati stations. Station names and Kerala state listings are cross-checked against the [official Akashvani live-radio directory](https://akashvani.gov.in/radio/live.php); direct HLS relay URLs are sourced from the [Akashvani station stream catalogue](https://github.com/codito/akashvani/blob/master/stations.json). Stream providers can change endpoints or availability, so each station still requires a live Telegram voice-chat check before production use.
+
+
+## Voice Chat Guard (Plugin 3)
+
+The VC Guard uses the Pyrogram user client (StringSession) to read active Telegram group-call participants through MTProto, then checks each participant against the bot's group membership list.
+
+Commands (group admins only):
+
+- `/vcguard on` — enable monitoring for this group.
+- `/vcguard off` — disable monitoring.
+- `/vcguard status` — show current settings.
+- `/vcguard action warn` — post an alert with the participant's Telegram user ID.
+- `/vcguard action ban` — attempt to ban non-members from the group; requires the bot's **Ban Users** admin permission.
+
+**Important limitations:** this is detection after a participant appears in an active voice chat, not a pre-join gate. The monitor polls approximately every eight seconds and relies on Telegram returning the call participant list; hidden participant lists, MTProto errors, or API outages can prevent detection. A successful group ban does not constitute a guarantee that Telegram instantly removes an already-connected voice participant from every call client. Test this in a private test group before relying on automatic bans. The monitor needs the same Pyrogram API ID, API hash, and StringSession variables documented above.
