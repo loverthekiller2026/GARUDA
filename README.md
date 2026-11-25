@@ -91,7 +91,10 @@ Create a Railway project from this GitHub repository and deploy from **main**. I
 | Variable | Required | Where to get it / purpose |
 |---|---|---|
 | `BOT_TOKEN` | Yes | Create a bot with Telegram's official **@BotFather** using `/newbot`, then copy its API token. |
-| `BOT_OWNER_ID` | Required for Help Desk setup | Your numeric Telegram user ID. Only this owner can set the global support group with `/ticketsetup`. Obtain it from a trusted Telegram ID utility bot and verify the returned ID. |
+| `BOT_OWNER_ID` | Required for owner controls and Help Desk setup | Your numeric Telegram user ID. Only this owner can use `/restart` and `/redeploy` from groups or bot DM, and set the global support group with `/ticketsetup`. Obtain it from a trusted Telegram ID utility bot and verify the returned ID. |
+| `RAILWAY_API_TOKEN` | Railway controls | A Railway Project Token scoped to the GARUDA environment; keep it secret. It permits deployment operations for that environment. |
+| `RAILWAY_SERVICE_ID` | Railway controls | The GARUDA bot service ID (not the SQLite/database service). |
+| `RAILWAY_ENVIRONMENT_ID` | Railway controls | The Railway environment ID containing the GARUDA bot service. |
 | `DATABASE_PATH` (or `DATABASE`) | Yes on Railway | Set `/data/garuda.sqlite3`. `DATABASE_PATH` is preferred; `DATABASE` is accepted as an alias if that is the variable name you already use. If both are set, `DATABASE_PATH` wins. Attach a Railway Volume mounted at `/data`; without persistent storage SQLite data can be lost when the container is replaced. |
 | `LOG_LEVEL` | Optional | Usually `INFO`; use `DEBUG` only temporarily for troubleshooting. |
 | `START_IMAGE_URL` | Optional | Direct, publicly accessible image URL shown with `/start` in private chat. |
@@ -116,6 +119,13 @@ Create a Railway project from this GitHub repository and deploy from **main**. I
 - `PYROGRAM_API_ID`, `PYROGRAM_API_HASH`, and `PYROGRAM_SESSION_STRING` are separate credentials; the session string does not replace the API ID/hash.
 - Generate the session locally, keep it private, and add it directly to Railway Variables. Never commit it to GitHub.
 - The current Music implementation uses the Shruthi `/download` endpoint and its `url`, `type`, and `api_key` query parameters as found in the supplied ShizuMusic implementation. Keep the key only in Railway Variables; never hardcode it or commit it.
+
+### Owner-only Railway commands
+
+- `/restart` — restart the existing GARUDA deployment without rebuilding it.
+- `/redeploy` — create a new deployment using the service's currently configured source/commit.
+
+Both commands work in groups and in GARUDA's private DM, but only the numeric `BOT_OWNER_ID` can run them. Configure `RAILWAY_API_TOKEN`, `RAILWAY_SERVICE_ID`, and `RAILWAY_ENVIRONMENT_ID` in Railway Variables. Use a Project Token scoped to the target environment; never put the token in Telegram messages or commit it to GitHub. Restart briefly interrupts the bot. Redeploy does not pull a newer GitHub commit by itself.
 
 ## Railway storage
 
