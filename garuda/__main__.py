@@ -24,6 +24,8 @@ from .plugins.smart_poll import router as smart_poll_router
 from .plugins.smart_poll import handlers as smart_poll_handlers
 from .plugins.help_desk import router as help_desk_router
 from .plugins.help_desk import handlers as help_desk_handlers
+from .plugins.inactive_members import router as inactive_members_router, InactiveMemberService
+from .plugins.inactive_members import handlers as inactive_members_handlers
 
 
 async def main() -> None:
@@ -44,6 +46,7 @@ async def main() -> None:
     dispatcher.include_router(welcome_goodbye_router)
     dispatcher.include_router(smart_poll_router)
     dispatcher.include_router(help_desk_router)
+    dispatcher.include_router(inactive_members_router)
     register_plugins(dispatcher)
 
     music_runtime.music_service = MusicService(settings)
@@ -53,6 +56,9 @@ async def main() -> None:
     welcome_goodbye_handlers.database_path = settings.database_path
     smart_poll_handlers.database_path = settings.database_path
     help_desk_handlers.database_path = settings.database_path
+    inactive_service = InactiveMemberService(bot, settings.database_path)
+    inactive_members_handlers.database_path = settings.database_path
+    inactive_members_handlers.inactive_service = inactive_service
 
     async def on_startup() -> None:
         try:
@@ -60,8 +66,10 @@ async def main() -> None:
         except Exception:
             logging.exception("Music/MTProto client startup failed; bot polling will continue.")
         await vc_guard_service.start()
+        await inactive_service.start()
 
     async def on_shutdown() -> None:
+        await inactive_service.stop()
         await vc_guard_service.stop()
         await music_runtime.music_service.stop()
 
