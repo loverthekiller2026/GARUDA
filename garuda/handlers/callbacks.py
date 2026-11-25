@@ -35,6 +35,11 @@ SECTIONS = {
         "<code>/trustdomain add example.com</code>\n\n"
         "AI replies require CHATBOT_API_URL, CHATBOT_API_KEY and CHATBOT_MODEL in Railway."
     ),
+    "games": (
+        "🎮 <b>GAMES ARE IN DEVELOPMENT</b>\n━━━━━━━━━━━━━━━━━━━━\n"
+        "Chess, Ludo, UNO and playing-card games are in the approved GARUDA scope.\n"
+        "They are not enabled yet; this section will be updated only after the game flows are implemented and tested."
+    ),
     "news": (
         "🗞 <b>KERALA NEWS FEEDS</b>\n━━━━━━━━━━━━━━━━━━━━\n"
         "<code>/news on</code> · <code>/news off</code> · <code>/news list</code>\n"
