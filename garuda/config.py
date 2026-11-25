@@ -12,6 +12,11 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("DATABASE_PATH", "DATABASE"),
     )
     log_level: str = "INFO"
+    # Optional Railway API credentials for owner-only service controls.
+    railway_api_token: str | None = None
+    railway_project_id: str | None = None
+    railway_service_id: str | None = None
+    railway_environment_id: str | None = None
     # Optional direct image URLs for the bot's public command UI.
     start_image_url: str | None = None
     ping_image_url: str | None = None
