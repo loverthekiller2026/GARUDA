@@ -56,7 +56,7 @@ Built and Managed by GPT and Team PANDAVAAS
 </p>
 ## Project status
 
-The repository contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 14 plugins. The Music plugin now includes YouTube search, Shruthi API downloads, voice-chat audio/video playback, queue controls, audio download, FFmpeg-based karaoke approximation, and a Kerala radio station catalogue. Management, VC Guard, Spam Words, Welcome & Goodbye, Smart Poll, Help Desk, Inactive Members, multilingual Chat Bot, RSS News Feeds, Smart Group Intelligence, and Anti-Fraud have initial implementations; the remaining plugin directories are still scaffolding. Do not call the bot production-ready until automated tests, dependency/API checks, and live Telegram voice-chat tests pass.
+The repository contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 14 plugins. The Music plugin now includes YouTube search, Shruthi API downloads, voice-chat audio/video playback, queue controls, audio download, FFmpeg-based karaoke approximation, and a Kerala radio station catalogue. Management (including shared group-ban registry), VC Guard, Spam Words, Welcome & Goodbye, Smart Poll, Help Desk, Inactive Members, multilingual Chat Bot, RSS News Feeds, Smart Group Intelligence, and Anti-Fraud have initial implementations; Games and SM Feed still need implementation. Do not call the bot production-ready until automated tests, dependency/API checks, and live Telegram voice-chat tests pass.
 
 ## Stack
 
@@ -275,3 +275,14 @@ Only message counts and user IDs are stored; message text is not collected. Trac
 - `/trustdomain add example.com`, `/trustdomain remove example.com`, `/trustdomain list` — manage per-group trusted domains.
 
 The first pass uses URL/domain heuristics (shorteners, IP-address links, punycode, look-alike brand domains, and scam-style wording). If the optional Chat Bot API variables are configured, an AI review is requested only for messages already flagged by the heuristic pass. This is a risk signal, not a guarantee; keep the default WARN action until it has been tested with real group traffic.
+
+
+### Management — Global bans and warnings
+
+- `/gban USER_ID [reason]` — add the user to GARUDA's shared ban registry and attempt to ban them in every tracked group where the bot has permission.
+- `/ungban USER_ID` — remove the registry entry and attempt to unban across tracked groups.
+- `/gbanlist` — show the latest 30 global-ban entries.
+- `/warnings USER_ID` — show a user's warning count in this group.
+- `/resetwarns USER_ID` — clear their warning count.
+
+A GARUDA global ban is **not** a Telegram-wide ban. It applies only to groups where this bot is present and has the required admin permission. Groups are tracked when the bot joins or receives group messages.
