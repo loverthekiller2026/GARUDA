@@ -5,7 +5,9 @@ import html
 import logging
 import os
 import random
+import re
 import time
+from urllib.parse import parse_qs, urlparse
 from pathlib import Path
 from typing import Any
 
@@ -80,12 +82,28 @@ class MusicService:
 
     @staticmethod
     def video_id(url: str) -> str:
+        """Accept only a YouTube video ID or a supported YouTube watch URL."""
         value = url.strip()
-        if "youtu.be/" in value:
-            return value.split("youtu.be/", 1)[1].split("?", 1)[0].split("&", 1)[0]
-        if "v=" in value:
-            return value.split("v=", 1)[1].split("&", 1)[0]
-        return value
+        if re.fullmatch(r"[A-Za-z0-9_-]{11}", value):
+            return value
+
+        parsed = urlparse(value if "://" in value else f"https://{value}")
+        host = (parsed.hostname or "").lower().rstrip(".")
+        allowed_hosts = {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"}
+        if host not in allowed_hosts:
+            raise ValueError("Only YouTube video links are supported.")
+
+        video_id = ""
+        if host == "youtu.be":
+            video_id = parsed.path.strip("/").split("/", 1)[0]
+        elif parsed.path.startswith("/watch"):
+            video_id = parse_qs(parsed.query).get("v", [""])[0]
+        elif parsed.path.startswith(("/shorts/", "/live/", "/embed/")):
+            video_id = parsed.path.split("/", 2)[2] if len(parsed.path.split("/", 2)) > 2 else ""
+
+        if not re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id):
+            raise ValueError("Invalid YouTube video ID or URL.")
+        return video_id
 
     async def search(self, query: str) -> dict:
         result = await VideosSearch(query, limit=1).next()
@@ -230,7 +248,18 @@ class MusicService:
                 if queue and queue[0] is song:
                     queue.pop(0)
                 self.playing.discard(chat_id)
+                # Do not strand later tracks when one download/stream fails.
+                if self.queues.get(chat_id):
+                    asyncio.create_task(self._retry_queue(chat_id))
                 raise
+
+    async def _retry_queue(self, chat_id: int) -> None:
+        # play_next owns the per-chat lock; yield until the failed attempt releases it.
+        await asyncio.sleep(0)
+        try:
+            await self.play_next(chat_id)
+        except Exception:
+            log.exception("Queued track also failed in %s", chat_id)
 
     async def _on_stream_end(self, _client: object, update: StreamEnded) -> None:
         chat_id = update.chat_id
