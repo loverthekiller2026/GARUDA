@@ -34,7 +34,7 @@ def _join_keyboard(kind: str, game_id: str) -> InlineKeyboardMarkup:
     ])
 
 
-def _chess_keyboard(state: dict) -> InlineKeyboardMarkup:
+def _chess_keyboard(state: dict, game_id: str) -> InlineKeyboardMarkup:
     board = chess.Board(state["fen"])
     selected = state.get("selected")
     legal_targets = set()
@@ -51,9 +51,9 @@ def _chess_keyboard(state: dict) -> InlineKeyboardMarkup:
                 label = "🟨" + label
             elif square in legal_targets:
                 label = "•" + label
-            row.append(InlineKeyboardButton(text=label, callback_data=f"games:chesssq:{square}"))
+            row.append(InlineKeyboardButton(text=label, callback_data=f"games:chesssq:{game_id}:{square}"))
         rows.append(row)
-    return InlineKeyboardMarkup(inline_keyboard=rows + [[InlineKeyboardButton(text="Resign", callback_data="games:chessresign")]])
+    return InlineKeyboardMarkup(inline_keyboard=rows + [[InlineKeyboardButton(text="Resign", callback_data=f"games:chessresign:{game_id}")]])
 
 
 def _ludo_keyboard(state: dict, game_id: str) -> InlineKeyboardMarkup:
@@ -107,7 +107,7 @@ async def _refresh_game(callback: CallbackQuery, game_id: str, kind: str, state:
         text = chess_board_text(state["fen"])
         if board.is_game_over():
             text += f"\nResult: {board.result()}"
-        await callback.message.edit_text(text, reply_markup=None if board.is_game_over() else _chess_keyboard(state))
+        await callback.message.edit_text(text, reply_markup=None if board.is_game_over() else _chess_keyboard(state, game_id))
     elif kind == "ludo":
         await callback.message.edit_text(_ludo_text(state), reply_markup=_ludo_keyboard(state, game_id))
     elif kind == "uno":
@@ -246,7 +246,7 @@ async def game_start(callback: CallbackQuery) -> None:
         state["selected"] = None
         await _store().save(game_id, state, "active")
         await callback.answer("Chess started!")
-        await callback.message.edit_text(chess_board_text(state["fen"]), reply_markup=_chess_keyboard(state))
+        await callback.message.edit_text(chess_board_text(state["fen"]), reply_markup=_chess_keyboard(state, game_id))
     elif kind == "ludo":
         state = new_ludo(state["players"])
         await callback.answer("Ludo started!")
@@ -266,12 +266,13 @@ async def chess_square(callback: CallbackQuery) -> None:
     if not callback.message:
         await callback.answer()
         return
-    square = int(callback.data.rsplit(":", 1)[1])
+    _, _, game_id, square_raw = callback.data.split(":")
+    square = int(square_raw)
     game = await _store().get(callback.message.chat.id, "chess")
-    if not game:
-        await callback.answer("No active chess game.", show_alert=True)
+    if not game or game[0] != game_id:
+        await callback.answer("This chess board has expired.", show_alert=True)
         return
-    game_id, state, status = game
+    _, state, status = game
     if status != "active" or callback.from_user.id not in state["players"]:
         await callback.answer("You are not a player in this game.", show_alert=True)
         return
@@ -289,7 +290,7 @@ async def chess_square(callback: CallbackQuery) -> None:
         state["selected"] = square
         await _store().save(game_id, state)
         await callback.answer()
-        await callback.message.edit_reply_markup(reply_markup=_chess_keyboard(state))
+        await callback.message.edit_reply_markup(reply_markup=_chess_keyboard(state, game_id))
         return
     move = chess.Move(selected, square)
     moving_piece = board.piece_at(selected)
@@ -299,7 +300,7 @@ async def chess_square(callback: CallbackQuery) -> None:
         state["selected"] = None
         await _store().save(game_id, state)
         await callback.answer("Illegal move.")
-        await callback.message.edit_reply_markup(reply_markup=_chess_keyboard(state))
+        await callback.message.edit_reply_markup(reply_markup=_chess_keyboard(state, game_id))
         return
     board.push(move)
     state["fen"] = board.fen()
@@ -310,17 +311,18 @@ async def chess_square(callback: CallbackQuery) -> None:
     text = chess_board_text(state["fen"])
     if finished:
         text += f"\n🏁 Result: {board.result()} — {board.outcome().termination.name.replace('_',' ').title()}"
-    await callback.message.edit_text(text, reply_markup=None if finished else _chess_keyboard(state))
+    await callback.message.edit_text(text, reply_markup=None if finished else _chess_keyboard(state, game_id))
 
 
-@router.callback_query(F.data == "games:chessresign")
+@router.callback_query(F.data.startswith("games:chessresign:"))
 async def chess_resign(callback: CallbackQuery) -> None:
     if not callback.message:
         await callback.answer()
         return
+    game_id = callback.data.rsplit(":", 1)[1]
     game = await _store().get(callback.message.chat.id, "chess")
-    if not game or callback.from_user.id not in game[1]["players"]:
-        await callback.answer("You are not in this game.", show_alert=True)
+    if not game or game[0] != game_id or callback.from_user.id not in game[1]["players"]:
+        await callback.answer("This chess game has expired or you are not a player.", show_alert=True)
         return
     await _store().save(game[0], game[1], "finished")
     await callback.answer("Game resigned.")
