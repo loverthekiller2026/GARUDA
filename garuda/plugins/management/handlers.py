@@ -25,7 +25,7 @@ async def _target(message: Message) -> int | None:
     if message.reply_to_message and message.reply_to_message.from_user:
         return message.reply_to_message.from_user.id
     parts = (message.text or "").split(maxsplit=1)
-    if len(parts) == 2 and parts[1].strip().lstrip("-").isdigit():
+    if len(parts) == 2 and parts[1].strip().isdigit():
         return int(parts[1].strip())
     return None
 
