@@ -1,4 +1,4 @@
- <p align="center">
+<p align="center">
   <img src="https://files.catbox.moe/ber2l1.jfif" alt="GARUDA Official Poster" width="100%">
 </p>
 
