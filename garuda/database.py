@@ -17,6 +17,14 @@ CREATE TABLE IF NOT EXISTS user_warnings (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_warnings_chat_user ON user_warnings(chat_id, user_id);
+CREATE TABLE IF NOT EXISTS member_activity (
+  chat_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  last_message_at TEXT NOT NULL,
+  warned_at TEXT,
+  PRIMARY KEY(chat_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_member_activity_last_seen ON member_activity(chat_id, last_message_at);
 CREATE TABLE IF NOT EXISTS help_tickets (
   ticket_id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL,
