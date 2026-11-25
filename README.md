@@ -56,7 +56,7 @@ Built and Managed by GPT and Team PANDAVAAS
 </p>
 ## Project status
 
-The repository contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 14 plugins. The Music plugin now includes YouTube search, Shruthi API downloads, voice-chat audio/video playback, queue controls, audio download, FFmpeg-based karaoke approximation, and a Kerala radio station catalogue. Management, VC Guard, and Spam Words have initial implementations; the other plugin directories remain scaffolding. Do not call the bot production-ready until automated tests, dependency/API checks, and live Telegram voice-chat tests pass.
+The repository contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 14 plugins. The Music plugin now includes YouTube search, Shruthi API downloads, voice-chat audio/video playback, queue controls, audio download, FFmpeg-based karaoke approximation, and a Kerala radio station catalogue. Management, VC Guard, Spam Words, and Welcome & Goodbye have initial implementations; the other plugin directories remain scaffolding. Do not call the bot production-ready until automated tests, dependency/API checks, and live Telegram voice-chat tests pass.
 
 ## Stack
 
@@ -187,3 +187,15 @@ Group admins can configure a separate blocked-word list for each group:
 - `/badwords`
 
 When enabled, messages containing an exact normalized blocked word or phrase are deleted. Admin messages and slash commands are exempt. The bot needs message-delete permission. This is a configurable phrase filter, not an AI moderation classifier; evasive spellings and context-dependent meanings may not be detected correctly.
+
+
+## Welcome & Goodbye (Plugin 10)
+
+Group admins can configure custom member join/leave messages:
+
+- `/setwelcome <message>`
+- `/setgoodbye <message>`
+- `/welcome on|off|status`
+- `/goodbye on|off|status`
+
+Supported placeholders: `{first_name}`, `{full_name}`, `{username}`, `{user_id}`, and `{chat_title}`. User-supplied placeholder values are HTML-escaped. Telegram must deliver `chat_member` updates, so the bot must be an administrator in the group.
