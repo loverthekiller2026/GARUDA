@@ -208,6 +208,8 @@ async def radio_command(message: Message) -> None:
     if station is None:
         await message.reply("❓ Station ID ശരിയല്ല. <code>/radio</code> അയച്ച് list കാണുക.")
         return
+    if not await _admin_only(message):
+        return
     status = await message.reply(f"📻 <b>{html.escape(station['name'])}</b> connect ചെയ്യുന്നു…")
     try:
         await _service().play_radio(message.chat.id, station["url"], station["name"])
