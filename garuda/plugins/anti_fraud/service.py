@@ -29,6 +29,10 @@ BAIT_PHRASES = (
     "urgent action", "wallet connect", "seed phrase", "recovery phrase",
     "share your otp", "send otp", "double your crypto", "free airdrop",
     "claim reward", "bank kyc", "password expired",
+    "സൗജന്യ സമ്മാനം", "അക്കൗണ്ട് സ്ഥിരീകരിക്കുക", "ഒടിപി അയക്കൂ",
+    "പാസ്വേഡ് നൽകുക", "സമ്മാനം ക്ലെയിം", "വാലറ്റ് കണക്ട്",
+    "otp ayakku", "account verify cheyyu", "free gift kittum",
+    "prize claim cheyyu", "wallet connect cheyyu",
 )
 URL_PATTERN = re.compile(r"https?://[^\s<>()\[\]{}]+", re.IGNORECASE)
 
