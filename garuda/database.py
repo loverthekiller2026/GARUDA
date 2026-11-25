@@ -17,6 +17,16 @@ CREATE TABLE IF NOT EXISTS user_warnings (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_warnings_chat_user ON user_warnings(chat_id, user_id);
+CREATE TABLE IF NOT EXISTS news_feeds (
+  chat_id INTEGER NOT NULL,
+  feed_url TEXT NOT NULL,
+  feed_name TEXT NOT NULL DEFAULT '',
+  last_item_id TEXT NOT NULL DEFAULT '',
+  enabled INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY(chat_id, feed_url)
+);
+CREATE INDEX IF NOT EXISTS idx_news_feeds_enabled ON news_feeds(enabled, chat_id);
 CREATE TABLE IF NOT EXISTS chatbot_messages (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   chat_id INTEGER NOT NULL,
