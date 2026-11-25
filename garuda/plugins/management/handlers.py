@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from aiogram import Router
+import os
+import aiosqlite
 from aiogram.enums import ChatMemberStatus
 from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command
@@ -173,4 +175,10 @@ async def warn_user(message: Message) -> None:
     if not target:
         await message.reply("ഉപയോഗം: message reply ചെയ്ത് /warn അല്ലെങ്കിൽ /warn USER_ID")
         return
-    await message.answer(f"⚠️ <code>{target}</code>-ന് warning നൽകി. (Warning counter അടുത്ത ഘട്ടത്തിൽ ചേർക്കും.)")
+    db_path = os.getenv("DATABASE_PATH", "/data/garuda.sqlite3")
+    async with aiosqlite.connect(db_path) as db:
+        await db.execute("INSERT INTO user_warnings (chat_id, user_id, reason, issued_by) VALUES (?, ?, ?, ?)", (message.chat.id, target, "Manual admin warning", message.from_user.id if message.from_user else None))
+        cursor = await db.execute("SELECT COUNT(*) FROM user_warnings WHERE chat_id=? AND user_id=?", (message.chat.id, target))
+        count = (await cursor.fetchone())[0]
+        await db.commit()
+    await message.answer(f"⚠️ <code>{target}</code>-ന് warning നൽകി. ആകെ warnings: <b>{count}</b>.")
