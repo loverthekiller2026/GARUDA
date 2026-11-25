@@ -19,8 +19,8 @@ class RailwayAPIError(RuntimeError):
 
 
 async def _graphql(settings: Settings, query: str, variables: dict) -> dict:
-    required = (settings.railway_api_token, settings.railway_project_id,
-                settings.railway_service_id, settings.railway_environment_id)
+    required = (settings.railway_api_token, settings.railway_service_id,
+                settings.railway_environment_id)
     if not all(required):
         raise RailwayAPIError("Railway control variables are not fully configured.")
 
