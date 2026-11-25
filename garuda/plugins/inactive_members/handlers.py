@@ -3,6 +3,7 @@ from __future__ import annotations
 import aiosqlite
 from aiogram import F, Router
 from aiogram.enums import ChatMemberStatus
+from aiogram.dispatcher.event.bases import UNHANDLED
 from aiogram.filters import Command
 from aiogram.types import Message
 
@@ -76,23 +77,23 @@ async def inactive_command(message: Message) -> None:
 
 
 @router.message(F.chat.type.in_({"group", "supergroup"}))
-async def track_activity(message: Message) -> None:
+async def track_activity(message: Message):
     if not database_path or not message.from_user or message.from_user.is_bot:
-        return
+        return UNHANDLED
     if (message.text or "").lstrip().startswith("/"):
-        return
+        return UNHANDLED
     async with aiosqlite.connect(database_path) as db:
         cursor = await db.execute(
             "SELECT value FROM plugin_settings WHERE chat_id=? AND plugin='inactive_members' AND setting='enabled'",
             (message.chat.id,),
         )
         row = await cursor.fetchone()
-        if not row or row[0] != "true":
-            return
-        await db.execute(
-            "INSERT INTO member_activity(chat_id, user_id, last_message_at, warned_at) "
-            "VALUES(?, ?, datetime('now'), NULL) "
-            "ON CONFLICT(chat_id, user_id) DO UPDATE SET last_message_at=datetime('now'), warned_at=NULL",
-            (message.chat.id, message.from_user.id),
-        )
-        await db.commit()
+        if row and row[0] == "true":
+            await db.execute(
+                "INSERT INTO member_activity(chat_id, user_id, last_message_at, warned_at) "
+                "VALUES(?, ?, datetime('now'), NULL) "
+                "ON CONFLICT(chat_id, user_id) DO UPDATE SET last_message_at=datetime('now'), warned_at=NULL",
+                (message.chat.id, message.from_user.id),
+            )
+            await db.commit()
+    return UNHANDLED
