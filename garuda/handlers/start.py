@@ -1,4 +1,5 @@
 from aiogram import Router
+from aiogram.dispatcher.event.bases import UNHANDLED
 from aiogram.filters import CommandStart
 from aiogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton
 
@@ -40,5 +41,5 @@ def build_start_text() -> str:
 @router.message(CommandStart())
 async def start_handler(message: Message) -> None:
     if message.chat.type != "private":
-        return
+        return UNHANDLED
     await message.answer(build_start_text(), reply_markup=build_start_keyboard())
