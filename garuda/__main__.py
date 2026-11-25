@@ -16,6 +16,8 @@ from .plugins.music import service as music_runtime
 from .plugins.music.service import MusicService
 from .plugins.vc_management import router as vc_management_router, VCGuardService
 from .plugins.vc_management import handlers as vc_management_handlers
+from .plugins.spam_words import router as spam_words_router
+from .plugins.spam_words import handlers as spam_words_handlers
 
 
 async def main() -> None:
@@ -32,11 +34,13 @@ async def main() -> None:
     dispatcher.include_router(management_router)
     dispatcher.include_router(music_router)
     dispatcher.include_router(vc_management_router)
+    dispatcher.include_router(spam_words_router)
     register_plugins(dispatcher)
 
     music_runtime.music_service = MusicService(settings)
     vc_guard_service = VCGuardService(bot, settings.database_path, music_runtime.music_service)
     vc_management_handlers.vc_guard_service = vc_guard_service
+    spam_words_handlers.database_path = settings.database_path
 
     async def on_startup() -> None:
         try:
