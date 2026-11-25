@@ -1,10 +1,60 @@
-# GARUDA
+ <p align="center">
+  <img src="https://files.catbox.moe/ber2l1.jfif" alt="GARUDA Official Poster" width="100%">
+</p>
 
-**Advanced Telegram Group Management System**  
-*Beyond Ordinary Group Management.*
+<h1 align="center">🦅 GARUDA 🦅</h1>
 
-GARUDA is a modular Telegram group manager. Each of the 14 approved plugins has its own package under `garuda/plugins/<plugin_name>/`. All development happens directly on **`main` only**; do not create feature branches.
+<p align="center">
+  <b>ADVANCED TELEGRAM GROUP MANAGEMENT & VOICE CHAT PLAYER</b>
+</p>
 
+<p align="center">
+  <i>"To Not Show The Power"</i>
+</p>
+
+<p align="center">
+  <b>Built & Managed by GPT and Team PANDAVAAS</b>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Platform-Telegram-blue?style=for-the-badge&logo=telegram">
+  <img src="https://img.shields.io/badge/Technology-Advanced%20Python-yellow?style=for-the-badge&logo=python">
+  <img src="https://img.shields.io/badge/Project-GARUDA-orange?style=for-the-badge">
+</p>
+
+<h2 align="center">⚡ POWER BEYOND LIMITS ⚡</h2>
+
+GARUDA is an advanced Telegram Group Management and Voice Chat Player Bot, designed to deliver powerful group protection, intelligent moderation, automation, and seamless voice chat music playback.
+
+🚀 Core Capabilities
+
+🛡️ Smart Group Protection
+
+👥 Advanced Group Management
+
+🎵 Voice Chat Music Player with Queue
+
+🤖 AI-Powered Group Intelligence
+
+🚫 Anti-Spam & Anti-Fraud Protection
+
+⚙️ Automated Moderation & Filters
+
+📊 Group Analytics & Insights
+
+🔥 Advanced Plugin Architecture
+
+👑 Development Team
+
+Built and Managed by GPT and Team PANDAVAAS
+
+<p align="center">
+  <b>GARUDA — THE ULTIMATE TELEGRAM BOT</b>
+</p>
+
+<p align="center">
+  <i>Power Beyond Limits...</i>
+</p>
 ## Project status
 
 The repository currently contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 14 plugins. These plugin directories are scaffolding, not proof that features are implemented. Do not deploy or call the bot production-ready until handlers, integration tests, and live Telegram checks pass.
