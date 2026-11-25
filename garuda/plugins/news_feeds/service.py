@@ -64,7 +64,8 @@ def parse_feed_xml(payload: bytes) -> tuple[str, list[dict[str, str]]]:
         link = _child_text(element, {"link"})
         item_id = _child_text(element, {"guid", "id"}) or link or title
         summary = _child_text(element, {"description", "summary", "encoded", "content"})
-        if title and link and item_id:
+        parsed_link = urlparse(link)
+        if title and item_id and parsed_link.scheme in {"http", "https"} and parsed_link.netloc:
             entries.append({
                 "id": item_id[:500],
                 "title": _clean_markup(title),
