@@ -1,0 +1,251 @@
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+import random
+from pathlib import Path
+from typing import Any
+
+import aiohttp
+import aiofiles
+from pyrogram import Client
+from pyrogram.raw.functions.phone import CreateGroupCall
+from pytgcalls import PyTgCalls, filters
+from pytgcalls.exceptions import NoActiveGroupCall
+from pytgcalls.types import AudioQuality, MediaStream, StreamEnded, VideoQuality
+
+from py_yt import VideosSearch
+
+log = logging.getLogger(__name__)
+
+
+class MusicService:
+    """GARUDA music engine using the same Shruthi API contract as ShizuMusic."""
+
+    def __init__(self, settings: Any):
+        self.settings = settings
+        self.client: Client | None = None
+        self.calls: PyTgCalls | None = None
+        self.queues: dict[int, list[dict]] = {}
+        self.playing: set[int] = set()
+        self.locks: dict[int, asyncio.Lock] = {}
+        self.download_dir = Path(os.getenv("MUSIC_DOWNLOAD_DIR", "/data/music"))
+        self.api_url = settings.shruthi_api_url.rstrip("/")
+        self.api_key = settings.shruthi_api_key
+        self._cache: dict[str, str] = {}
+
+    async def start(self) -> None:
+        if not self.settings.music_user_client_configured:
+            log.warning("Music disabled: Pyrogram API_ID/API_HASH/StringSession are not configured.")
+            return
+        if not self.api_key:
+            log.warning("Music disabled: SHRUTHI_API_KEY is not configured.")
+            return
+        self.download_dir.mkdir(parents=True, exist_ok=True)
+        self.client = Client(
+            "garuda_music_assistant",
+            api_id=self.settings.pyrogram_api_id,
+            api_hash=self.settings.pyrogram_api_hash,
+            session_string=self.settings.pyrogram_session_string,
+            in_memory=True,
+        )
+        await self.client.start()
+        self.calls = PyTgCalls(self.client)
+        self.calls.on_update(filters.stream_end())(self._on_stream_end)
+        await self.calls.start()
+        log.info("GARUDA Music assistant and PyTgCalls started.")
+
+    async def stop(self) -> None:
+        if self.calls:
+            try:
+                await self.calls.stop()
+            except Exception:
+                log.exception("Error stopping PyTgCalls")
+        if self.client:
+            try:
+                await self.client.stop()
+            except Exception:
+                log.exception("Error stopping Pyrogram assistant")
+
+    @staticmethod
+    def video_id(url: str) -> str:
+        value = url.strip()
+        if "youtu.be/" in value:
+            return value.split("youtu.be/", 1)[1].split("?", 1)[0].split("&", 1)[0]
+        if "v=" in value:
+            return value.split("v=", 1)[1].split("&", 1)[0]
+        return value
+
+    async def search(self, query: str) -> dict:
+        result = await VideosSearch(query, limit=1).next()
+        rows = result.get("result") or []
+        if not rows:
+            raise ValueError("YouTube-ൽ പാട്ട് കണ്ടെത്താനായില്ല.")
+        item = rows[0]
+        return {
+            "url": item.get("link") or f"https://www.youtube.com/watch?v={item['id']}",
+            "title": item.get("title") or "Unknown title",
+            "duration": item.get("duration") or "Unknown",
+            "thumbnail": (item.get("thumbnails") or [{}])[0].get("url", "").split("?")[0],
+            "video": False,
+        }
+
+    async def _download(self, url: str, kind: str) -> str:
+        vid = self.video_id(url)
+        if not vid or len(vid) < 3:
+            raise ValueError("Invalid YouTube video ID.")
+        extension = "mp3" if kind == "audio" else "mp4"
+        final_path = self.download_dir / f"{vid}.{extension}"
+        cached = self._cache.get(f"{kind}:{vid}")
+        if cached and Path(cached).is_file() and Path(cached).stat().st_size:
+            return cached
+        if final_path.is_file() and final_path.stat().st_size:
+            self._cache[f"{kind}:{vid}"] = str(final_path)
+            return str(final_path)
+
+        temp_path = final_path.with_name(
+            f"{final_path.name}.{os.getpid()}.{id(asyncio.current_task())}.part"
+        )
+        endpoint = f"{self.api_url}/download"
+        timeout = aiohttp.ClientTimeout(total=900, connect=20, sock_read=90)
+        try:
+            async with aiohttp.ClientSession(timeout=timeout) as session:
+                async with session.get(
+                    endpoint,
+                    params={"url": vid, "type": kind, "api_key": self.api_key},
+                ) as response:
+                    if response.status != 200:
+                        body = (await response.text())[:500]
+                        raise RuntimeError(f"Shruthi API HTTP {response.status}: {body}")
+                    content_type = response.headers.get("Content-Type", "").lower()
+                    if kind == "video" and "json" in content_type:
+                        raise RuntimeError(f"Shruthi API returned JSON, not video: {(await response.text())[:300]}")
+                    async with aiofiles.open(temp_path, "wb") as output:
+                        async for chunk in response.content.iter_chunked(131072):
+                            await output.write(chunk)
+            if not temp_path.is_file() or not temp_path.stat().st_size:
+                raise RuntimeError("Shruthi API returned an empty media file.")
+            os.replace(temp_path, final_path)
+            self._cache[f"{kind}:{vid}"] = str(final_path)
+            return str(final_path)
+        except Exception:
+            temp_path.unlink(missing_ok=True)
+            raise
+
+    async def resolve(self, song: dict) -> str:
+        return await self._download(song["url"], "video" if song.get("video") else "audio")
+
+    async def enqueue(self, chat_id: int, song: dict) -> int:
+        queue = self.queues.setdefault(chat_id, [])
+        queue.append(song)
+        if chat_id not in self.playing:
+            await self.play_next(chat_id)
+        return len(queue)
+
+    async def _ensure_voice_chat(self, chat_id: int) -> None:
+        if not self.client:
+            raise RuntimeError("Music assistant is not configured.")
+        chat = await self.client.get_chat(chat_id)
+        try:
+            await self.client.invoke(
+                CreateGroupCall(
+                    peer=await self.client.resolve_peer(chat.id),
+                    random_id=random.randint(10000, 999999),
+                )
+            )
+            await asyncio.sleep(1.5)
+        except Exception as exc:
+            error = str(exc).lower()
+            if "already" not in error and "groupcall_already_started" not in error:
+                raise
+
+    async def play_next(self, chat_id: int) -> None:
+        lock = self.locks.setdefault(chat_id, asyncio.Lock())
+        async with lock:
+            if chat_id in self.playing:
+                return
+            queue = self.queues.get(chat_id) or []
+            if not queue:
+                self.queues.pop(chat_id, None)
+                return
+            if not self.calls:
+                raise RuntimeError("Music assistant is not configured. Set Pyrogram StringSession and Shruthi API key.")
+            song = queue[0]
+            self.playing.add(chat_id)
+            try:
+                media_path = await self.resolve(song)
+                stream = MediaStream(
+                    media_path,
+                    audio_parameters=AudioQuality.HIGH,
+                    video_parameters=VideoQuality.HD_720p if song.get("video") else None,
+                    video_flags=MediaStream.Flags.IGNORE if not song.get("video") else None,
+                )
+                try:
+                    await self.calls.play(chat_id, stream)
+                except NoActiveGroupCall:
+                    await self._ensure_voice_chat(chat_id)
+                    await self.calls.play(chat_id, stream)
+                song["file_path"] = media_path
+                song["status"] = "playing"
+                log.info("Now playing in %s: %s", chat_id, song.get("title"))
+            except Exception:
+                self.playing.discard(chat_id)
+                raise
+
+    async def _on_stream_end(self, _client: object, update: StreamEnded) -> None:
+        chat_id = update.chat_id
+        queue = self.queues.get(chat_id) or []
+        if queue:
+            finished = queue.pop(0)
+            path = finished.get("file_path")
+            if path:
+                # Keep the disk cache; the next request can reuse this completed file.
+                log.debug("Finished stream file retained in cache: %s", path)
+        self.playing.discard(chat_id)
+        try:
+            await self.play_next(chat_id)
+        except Exception:
+            log.exception("Unable to start next queued track in %s", chat_id)
+
+    async def pause(self, chat_id: int) -> None:
+        if not self.calls:
+            raise RuntimeError("Music assistant is not running.")
+        await self.calls.pause(chat_id)
+
+    async def resume(self, chat_id: int) -> None:
+        if not self.calls:
+            raise RuntimeError("Music assistant is not running.")
+        await self.calls.resume(chat_id)
+
+    async def skip(self, chat_id: int) -> None:
+        if not self.calls:
+            raise RuntimeError("Music assistant is not running.")
+        await self.calls.leave_call(chat_id)
+        queue = self.queues.get(chat_id) or []
+        if queue:
+            queue.pop(0)
+        self.playing.discard(chat_id)
+        await self.play_next(chat_id)
+
+    async def stop_chat(self, chat_id: int) -> None:
+        if self.calls:
+            try:
+                await self.calls.leave_call(chat_id)
+            except NoActiveGroupCall:
+                pass
+        self.queues.pop(chat_id, None)
+        self.playing.discard(chat_id)
+
+    def queue_text(self, chat_id: int) -> str:
+        queue = self.queues.get(chat_id) or []
+        if not queue:
+            return "🎵 Queue ശൂന്യമാണ്."
+        lines = ["🎶 <b>GARUDA Music Queue</b>"]
+        for index, song in enumerate(queue[:20]):
+            prefix = "▶️" if index == 0 and chat_id in self.playing else f"{index + 1}."
+            lines.append(f"{prefix} {song.get('title', 'Unknown')} — {song.get('duration', '?')}")
+        return "\n".join(lines)
+
+
+music_service: MusicService | None = None
