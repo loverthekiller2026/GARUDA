@@ -34,7 +34,8 @@ class MusicService:
         self.download_dir = Path(settings.music_download_dir)
         self.api_url = settings.shruthi_api_url.rstrip("/")
         self.api_key = settings.shruthi_api_key
-        self._cache: dict[str, str] = {}\n        self._prefetch_tasks: dict[str, asyncio.Task] = {}
+        self._cache: dict[str, str] = {}
+        self._prefetch_tasks: dict[str, asyncio.Task] = {}
 
     async def start(self) -> None:
         if not self.settings.music_user_client_configured:
