@@ -40,6 +40,9 @@ from .plugins.management.global_bans import router as global_bans_router
 from .plugins.management import global_bans as global_bans_handlers
 from .plugins.games import router as games_router
 from .plugins.games import handlers as games_handlers
+from .plugins.sm_feed import router as sm_feed_router
+from .plugins.sm_feed import handlers as sm_feed_handlers
+from .plugins.sm_feed import SMFeedService
 
 
 async def main() -> None:
@@ -68,6 +71,7 @@ async def main() -> None:
     dispatcher.include_router(anti_fraud_router)
     dispatcher.include_router(global_bans_router)
     dispatcher.include_router(games_router)
+    dispatcher.include_router(sm_feed_router)
     register_plugins(dispatcher)
 
     music_runtime.music_service = MusicService(settings)
@@ -89,6 +93,8 @@ async def main() -> None:
     management_handlers.database_path = settings.database_path
     global_bans_handlers.database_path = settings.database_path
     games_handlers.database_path = settings.database_path
+    sm_feed_service = SMFeedService(bot, settings.database_path)
+    sm_feed_handlers.sm_feed_service = sm_feed_service
 
     async def on_startup() -> None:
         try:
@@ -98,8 +104,10 @@ async def main() -> None:
         await vc_guard_service.start()
         await inactive_service.start()
         await news_service.start()
+        await sm_feed_service.start()
 
     async def on_shutdown() -> None:
+        await sm_feed_service.stop()
         await news_service.stop()
         await inactive_service.stop()
         await vc_guard_service.stop()
