@@ -5,6 +5,7 @@ import html
 import logging
 import os
 import random
+import time
 from pathlib import Path
 from typing import Any
 
@@ -37,6 +38,7 @@ class MusicService:
         self.api_key = settings.shruthi_api_key
         self._cache: dict[str, str] = {}
         self._prefetch_tasks: dict[str, asyncio.Task] = {}
+        self._ignore_stream_end_until: dict[int, float] = {}
 
     async def start(self) -> None:
         if not self.settings.music_user_client_configured:
@@ -124,7 +126,7 @@ class MusicService:
                         raise RuntimeError(f"Shruthi API HTTP {response.status}: {body}")
                     content_type = response.headers.get("Content-Type", "").lower()
                     if "json" in content_type:
-                        raise RuntimeError(f"Shruthi API returned JSON, not video: {(await response.text())[:300]}")
+                        raise RuntimeError(f"Shruthi API returned JSON, not media: {(await response.text())[:300]}")
                     async with aiofiles.open(temp_path, "wb") as output:
                         async for chunk in response.content.iter_chunked(131072):
                             await output.write(chunk)
@@ -226,6 +228,9 @@ class MusicService:
 
     async def _on_stream_end(self, _client: object, update: StreamEnded) -> None:
         chat_id = update.chat_id
+        if time.monotonic() < self._ignore_stream_end_until.get(chat_id, 0.0):
+            log.debug("Ignoring stale stream-end event after skip in %s", chat_id)
+            return
         queue = self.queues.get(chat_id) or []
         if queue:
             finished = queue.pop(0)
@@ -280,6 +285,7 @@ class MusicService:
         if not queue:
             raise RuntimeError("Queue is empty.")
         self.generations[chat_id] = self.generations.get(chat_id, 0) + 1
+        self._ignore_stream_end_until[chat_id] = time.monotonic() + 2.5
         queue.pop(0)
         self.playing.discard(chat_id)
         if queue:
