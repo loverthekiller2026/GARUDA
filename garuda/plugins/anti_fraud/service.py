@@ -140,7 +140,7 @@ class FraudDetector:
 
     async def analyze(self, text: str, urls: list[str], trusted_domains: set[str]) -> dict | None:
         result = heuristic_scan(text, urls, trusted_domains)
-        if not urls:
+        if result is None:
             return None
         ai_reason = await self._ai_review(text, urls)
         if ai_reason:
