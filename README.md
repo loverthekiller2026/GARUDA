@@ -3,7 +3,7 @@
 **Advanced Telegram Group Management System**  
 *Beyond Ordinary Group Management.*
 
-GARUDA is a modular Python Telegram group-management bot targeting Railway deployment with SQLite persistence.
+A futuristic blue-and-gold design featuring GARUDA, Telegram group management, VC music player, AI intelligence, and Team PANDAVAAS branding.
 
 ## Development rules
 - The `main` branch is the only development branch.
