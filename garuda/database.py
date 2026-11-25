@@ -1,0 +1,38 @@
+from pathlib import Path
+import aiosqlite
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS groups (
+  chat_id INTEGER PRIMARY KEY,
+  title TEXT NOT NULL DEFAULT '',
+  joined_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS user_warnings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  chat_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  reason TEXT NOT NULL,
+  issued_by INTEGER,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_warnings_chat_user ON user_warnings(chat_id, user_id);
+CREATE TABLE IF NOT EXISTS plugin_settings (
+  chat_id INTEGER NOT NULL,
+  plugin TEXT NOT NULL,
+  setting TEXT NOT NULL,
+  value TEXT NOT NULL,
+  PRIMARY KEY(chat_id, plugin, setting)
+);
+"""
+
+class Database:
+    def __init__(self, path: str):
+        self.path = path
+
+    async def initialize(self) -> None:
+        Path(self.path).parent.mkdir(parents=True, exist_ok=True)
+        async with aiosqlite.connect(self.path) as db:
+            await db.executescript(SCHEMA)
+            await db.commit()
+
