@@ -26,6 +26,8 @@ from .plugins.help_desk import router as help_desk_router
 from .plugins.help_desk import handlers as help_desk_handlers
 from .plugins.inactive_members import router as inactive_members_router, InactiveMemberService
 from .plugins.inactive_members import handlers as inactive_members_handlers
+from .plugins.chatbot import router as chatbot_router, ChatbotService
+from .plugins.chatbot import handlers as chatbot_handlers
 
 
 async def main() -> None:
@@ -47,6 +49,7 @@ async def main() -> None:
     dispatcher.include_router(smart_poll_router)
     dispatcher.include_router(help_desk_router)
     dispatcher.include_router(inactive_members_router)
+    dispatcher.include_router(chatbot_router)
     register_plugins(dispatcher)
 
     music_runtime.music_service = MusicService(settings)
@@ -59,6 +62,7 @@ async def main() -> None:
     inactive_service = InactiveMemberService(bot, settings.database_path)
     inactive_members_handlers.database_path = settings.database_path
     inactive_members_handlers.inactive_service = inactive_service
+    chatbot_handlers.chatbot_service = ChatbotService(settings, settings.database_path)
 
     async def on_startup() -> None:
         try:
