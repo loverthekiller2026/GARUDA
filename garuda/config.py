@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     pyrogram_api_id: int | None = None
     pyrogram_api_hash: str | None = None
     pyrogram_session_string: str | None = None
+    # Same Shruthi API endpoint and query contract used by ShizuMusic.
+    shruthi_api_url: str = "https://api01.shrutibots.site"
+    shruthi_api_key: str | None = None
+    music_download_dir: str = "/data/music"
 
     @property
     def database_file(self) -> Path:
