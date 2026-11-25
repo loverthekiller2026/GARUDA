@@ -23,3 +23,20 @@ def test_only_https_feed_urls_are_accepted():
     assert validate_feed_url("https://example.com/rss.xml") == "https://example.com/rss.xml"
     with pytest.raises(ValueError):
         validate_feed_url("http://example.com/rss.xml")
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://127.0.0.1/feed.xml",
+        "https://10.0.0.8/feed.xml",
+        "https://[::1]/feed.xml",
+        "https://localhost/feed.xml",
+        "https://metadata.internal/feed.xml",
+        "https://user:pass@example.com/feed.xml",
+        "https://example.com:8443/feed.xml",
+    ],
+)
+def test_rejects_private_or_unsafe_feed_urls(url):
+    with pytest.raises(ValueError):
+        validate_feed_url(url)
