@@ -12,6 +12,7 @@ from aiogram.types import ChatMemberUpdated, Message
 
 router = Router(name="global_bans")
 database_path: str | None = None
+_registered_groups: set[int] = set()
 
 
 async def _admin(message: Message) -> bool:
@@ -39,6 +40,8 @@ async def _target(message: Message) -> int | None:
 
 
 async def _register_group(chat_id: int, title: str) -> None:
+    if chat_id in _registered_groups:
+        return
     async with aiosqlite.connect(database_path) as db:
         await db.execute(
             "INSERT INTO groups(chat_id, title) VALUES(?, ?) "
@@ -46,6 +49,7 @@ async def _register_group(chat_id: int, title: str) -> None:
             (chat_id, title or ""),
         )
         await db.commit()
+    _registered_groups.add(chat_id)
 
 
 async def _is_globally_banned(user_id: int) -> bool:
@@ -141,6 +145,7 @@ async def bot_group_membership(update: ChatMemberUpdated) -> None:
     if status in {ChatMemberStatus.MEMBER, ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.CREATOR}:
         await _register_group(update.chat.id, update.chat.title or "")
     elif status in {ChatMemberStatus.LEFT, ChatMemberStatus.KICKED}:
+        _registered_groups.discard(update.chat.id)
         async with aiosqlite.connect(database_path) as db:
             await db.execute("DELETE FROM groups WHERE chat_id=?", (update.chat.id,))
             await db.commit()
