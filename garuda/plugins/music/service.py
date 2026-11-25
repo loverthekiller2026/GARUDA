@@ -122,7 +122,7 @@ class MusicService:
                         body = (await response.text())[:500]
                         raise RuntimeError(f"Shruthi API HTTP {response.status}: {body}")
                     content_type = response.headers.get("Content-Type", "").lower()
-                    if kind == "video" and "json" in content_type:
+                    if "json" in content_type:
                         raise RuntimeError(f"Shruthi API returned JSON, not video: {(await response.text())[:300]}")
                     async with aiofiles.open(temp_path, "wb") as output:
                         async for chunk in response.content.iter_chunked(131072):
@@ -252,11 +252,15 @@ class MusicService:
             video_flags=MediaStream.Flags.IGNORE,
         )
         try:
-            await self.calls.play(chat_id, stream)
-        except NoActiveGroupCall:
-            await self._ensure_voice_chat(chat_id)
-            await self.calls.play(chat_id, stream)
-        log.info("Radio started in %s: %s", chat_id, station_name)
+            try:
+                await self.calls.play(chat_id, stream)
+            except NoActiveGroupCall:
+                await self._ensure_voice_chat(chat_id)
+                await self.calls.play(chat_id, stream)
+            log.info("Radio started in %s: %s", chat_id, station_name)
+        except Exception:
+            self.playing.discard(chat_id)
+            raise
 
     async def pause(self, chat_id: int) -> None:
         if not self.calls:
