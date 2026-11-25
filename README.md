@@ -56,7 +56,7 @@ Built and Managed by GPT and Team PANDAVAAS
 </p>
 ## Project status
 
-The repository contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 14 plugins. The Music plugin now includes YouTube search, Shruthi API downloads, voice-chat audio/video playback, queue controls, audio download, FFmpeg-based karaoke approximation, and a Kerala radio station catalogue. Management, VC Guard, Spam Words, Welcome & Goodbye, Smart Poll, Help Desk, and Inactive Members have initial implementations; the other plugin directories remain scaffolding. Do not call the bot production-ready until automated tests, dependency/API checks, and live Telegram voice-chat tests pass.
+The repository contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 14 plugins. The Music plugin now includes YouTube search, Shruthi API downloads, voice-chat audio/video playback, queue controls, audio download, FFmpeg-based karaoke approximation, and a Kerala radio station catalogue. Management, VC Guard, Spam Words, Welcome & Goodbye, Smart Poll, Help Desk, Inactive Members, and the multilingual Chat Bot have initial implementations; the remaining plugin directories are still scaffolding. Do not call the bot production-ready until automated tests, dependency/API checks, and live Telegram voice-chat tests pass.
 
 ## Stack
 
@@ -91,7 +91,7 @@ Create a Railway project from this GitHub repository and deploy from **main**. I
 | `BOT_TOKEN` | Yes | Create a bot with Telegram's official **@BotFather** using `/newbot`, then copy its API token. |
 | `BOT_OWNER_ID` | Recommended | Your numeric Telegram user ID. Obtain it from a trusted Telegram ID utility bot and verify the returned ID. |
 | `DATABASE_PATH` | Yes on Railway | Set `/data/garuda.sqlite3`. Attach a Railway Volume mounted at `/data`; without persistent storage SQLite data can be lost when the container is replaced. |
-| `LOG_LEVEL` | Optional | Usually `INFO`; use `DEBUG` only temporarily for troubleshooting. |
+| `LOG_LEVEL` | Optional | Usually `INFO`; use `DEBUG` only temporarily for troubleshooting. |\n| `CHATBOT_API_URL` | Chat Bot | OpenAI-compatible chat-completions endpoint from your chosen AI provider. |\n| `CHATBOT_API_KEY` | Chat Bot | API key issued by that provider; keep it secret. |\n| `CHATBOT_MODEL` | Chat Bot | Exact model identifier supported by the provider. |
 | `PYROGRAM_API_ID` | Music + VC Guard | Get your own Telegram API ID at **https://my.telegram.org** under API development tools. |
 | `PYROGRAM_API_HASH` | Music + VC Guard | The API hash shown beside the API ID at **https://my.telegram.org**. Treat it as a secret. |
 | `PYROGRAM_SESSION_STRING` | Music + VC Guard | Generate a Pyrogram StringSession locally with a trusted session generator using your own Telegram account. Put the resulting string directly into Railway Variables. Never share it; it grants access to that Telegram account. |
@@ -231,3 +231,15 @@ The bot must be able to send messages in the support group and initiate private 
 - `/inactive check` — run a manual inactivity check (group admins only).
 
 The scheduler warns tracked members after seven days without a message. Telegram Bot API does not provide a complete historical member activity list, so users who never sent a message after this feature was enabled cannot be reliably classified as inactive. This feature starts learning activity only after it is turned on.
+
+
+## Multilingual Chat Bot (Plugin 4)
+
+The Chat Bot supports Malayalam, Manglish, English, Tamil, and Hindi through an OpenAI-compatible chat-completions API.
+
+- Private DM: send a normal text message to GARUDA.
+- Group: an admin enables it with `/chatbot on`; members then reply to the bot or @mention it.
+- `/chatbot off` / `/chatbot status` — control the group feature.
+- `/chatreset` — clear the current private or group conversation history (group admin required in groups).
+
+Configure `CHATBOT_API_URL`, `CHATBOT_API_KEY`, and `CHATBOT_MODEL` in Railway Variables. No provider or free quota is bundled; API pricing and limits depend on the provider you choose. The last 20 exchanges per chat are retained in SQLite, so do not use this feature for highly sensitive messages.
