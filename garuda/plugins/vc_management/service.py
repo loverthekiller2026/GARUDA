@@ -12,7 +12,7 @@ from aiogram.enums import ChatMemberStatus
 from pyrogram.raw.functions.channels import GetFullChannel
 from pyrogram.raw.functions.messages import GetFullChat
 from pyrogram.raw.functions.phone import GetGroupCall, GetGroupParticipants
-from pyrogram.raw.types import InputPeerChannel, PeerUser
+from pyrogram.raw.types import InputChannel, InputPeerChannel, PeerUser
 
 log = logging.getLogger(__name__)
 
@@ -91,7 +91,7 @@ class VCGuardService:
             return None
         peer = await client.resolve_peer(chat_id)
         if isinstance(peer, InputPeerChannel):
-            full = await client.invoke(GetFullChannel(channel=peer))
+            full = await client.invoke(\n                GetFullChannel(\n                    channel=InputChannel(channel_id=peer.channel_id, access_hash=peer.access_hash)\n                )\n            )
         else:
             full = await client.invoke(GetFullChat(chat_id=peer.chat_id))
         call = getattr(full.full_chat, "call", None)
