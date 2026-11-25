@@ -1,6 +1,12 @@
+import asyncio
+
 import pytest
 
-from garuda.plugins.news_feeds.service import parse_feed_xml, validate_feed_url
+from garuda.plugins.news_feeds.service import (
+    _PublicDNSResolver,
+    parse_feed_xml,
+    validate_feed_url,
+)
 
 
 def test_parse_rss_feed():
@@ -40,3 +46,19 @@ def test_only_https_feed_urls_are_accepted():
 def test_rejects_private_or_unsafe_feed_urls(url):
     with pytest.raises(ValueError):
         validate_feed_url(url)
+
+
+
+def test_feed_dns_resolver_rejects_private_resolution():
+    async def run():
+        resolver = _PublicDNSResolver()
+
+        async def private_resolution(host, port, family):
+            return [{"host": "127.0.0.1"}]
+
+        resolver._resolver.resolve = private_resolution
+        with pytest.raises(OSError):
+            await resolver.resolve("attacker.example", 443)
+        await resolver.close()
+
+    asyncio.run(run())
