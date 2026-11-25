@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://files.catbox.moe/ber2l1.jfif" width="100%" height="500">
+<img src=[garuda](https://files.catbox.moe/ber2l1.jfif)" width="100%" height="500">
 
 </div>
 
