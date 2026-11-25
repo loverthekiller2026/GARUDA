@@ -339,11 +339,18 @@ async def ludo_dice(callback: CallbackQuery) -> None:
     if not game or game[0] != game_id:
         await callback.answer("Game not found.")
         return
-    _, state, _ = game
+    _, state, status = game
+    if status != "active":
+        await callback.answer("Ludo has not started yet.", show_alert=True)
+        return
     if state["players"][state["turn"]]["id"] != callback.from_user.id:
         await callback.answer("Not your turn.", show_alert=True)
         return
-    roll, note = ludo_roll(state)
+    try:
+        roll, note = ludo_roll(state)
+    except ValueError as exc:
+        await callback.answer(str(exc), show_alert=True)
+        return
     await _store().save(game_id, state)
     await callback.answer(f"You rolled {roll}")
     await callback.message.edit_text(_ludo_text(state) + "\n" + note, reply_markup=_ludo_keyboard(state, game_id))
@@ -359,7 +366,10 @@ async def ludo_token(callback: CallbackQuery) -> None:
     if not game or game[0] != game_id:
         await callback.answer("Game not found.")
         return
-    _, state, _ = game
+    _, state, status = game
+    if status != "active":
+        await callback.answer("Ludo has not started yet.", show_alert=True)
+        return
     if state["players"][state["turn"]]["id"] != callback.from_user.id:
         await callback.answer("Not your turn.", show_alert=True)
         return
