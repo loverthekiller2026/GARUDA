@@ -58,6 +58,28 @@ async def _is_globally_banned(user_id: int) -> bool:
         return await cursor.fetchone() is not None
 
 
+async def _apply_group_ban(bot, chat_id: int, user_id: int) -> bool:
+    """Ban only when not already banned; record only bans GARUDA itself applied."""
+    try:
+        current = await bot.get_chat_member(chat_id, user_id)
+        if current.status == ChatMemberStatus.KICKED:
+            return False
+    except TelegramAPIError:
+        # A failed membership lookup is not proof of an existing ban; attempt the ban.
+        pass
+    try:
+        await bot.ban_chat_member(chat_id, user_id)
+    except TelegramAPIError:
+        return False
+    async with aiosqlite.connect(database_path) as db:
+        await db.execute(
+            "INSERT OR IGNORE INTO global_ban_applied(user_id, chat_id) VALUES(?, ?)",
+            (user_id, chat_id),
+        )
+        await db.commit()
+    return True
+
+
 @router.message(Command("gban"))
 async def global_ban(message: Message) -> None:
     if not await _admin(message):
@@ -84,11 +106,8 @@ async def global_ban(message: Message) -> None:
 
     succeeded = 0
     for chat_id in groups:
-        try:
-            await message.bot.ban_chat_member(chat_id, target)
+        if await _apply_group_ban(message.bot, chat_id, target):
             succeeded += 1
-        except TelegramAPIError:
-            continue
     await message.reply(
         f"🌐 Global ban saved for <code>{target}</code>. "
         f"Ban applied in <b>{succeeded}/{len(groups)}</b> tracked groups."
@@ -106,7 +125,10 @@ async def global_unban(message: Message) -> None:
     await _register_group(message.chat.id, message.chat.title or "")
     async with aiosqlite.connect(database_path) as db:
         await db.execute("DELETE FROM global_bans WHERE user_id=?", (target,))
-        cursor = await db.execute("SELECT chat_id FROM groups")
+        cursor = await db.execute(
+            "SELECT chat_id FROM global_ban_applied WHERE user_id=?",
+            (target,),
+        )
         groups = [int(row[0]) for row in await cursor.fetchall()]
         await db.commit()
 
@@ -114,10 +136,19 @@ async def global_unban(message: Message) -> None:
     for chat_id in groups:
         try:
             await message.bot.unban_chat_member(chat_id, target, only_if_banned=True)
+            async with aiosqlite.connect(database_path) as db:
+                await db.execute(
+                    "DELETE FROM global_ban_applied WHERE user_id=? AND chat_id=?",
+                    (target, chat_id),
+                )
+                await db.commit()
             succeeded += 1
         except TelegramAPIError:
             continue
-    await message.reply(f"✅ Global ban നീക്കി. Unban applied in <b>{succeeded}/{len(groups)}</b> tracked groups.")
+    await message.reply(
+        f"✅ Global ban registry നീക്കി. GARUDA-applied unban: "
+        f"<b>{succeeded}/{len(groups)}</b> groups."
+    )
 
 
 @router.message(Command("gbanlist"))
@@ -159,10 +190,7 @@ async def enforce_global_ban_on_join(update: ChatMemberUpdated) -> None:
     if user.is_bot or update.new_chat_member.status in {ChatMemberStatus.LEFT, ChatMemberStatus.KICKED}:
         return
     if await _is_globally_banned(user.id):
-        try:
-            await update.bot.ban_chat_member(update.chat.id, user.id)
-        except TelegramAPIError:
-            pass
+        await _apply_group_ban(update.bot, update.chat.id, user.id)
 
 
 @router.message()
@@ -171,10 +199,10 @@ async def register_group_and_enforce(message: Message):
         return UNHANDLED
     await _register_group(message.chat.id, message.chat.title or "")
     if message.from_user and not message.from_user.is_bot and await _is_globally_banned(message.from_user.id):
+        await _apply_group_ban(message.bot, message.chat.id, message.from_user.id)
         try:
-            await message.bot.ban_chat_member(message.chat.id, message.from_user.id)
             await message.delete()
-            return None
         except TelegramAPIError:
             pass
+        return None
     return UNHANDLED
