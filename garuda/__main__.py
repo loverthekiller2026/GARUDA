@@ -28,6 +28,8 @@ from .plugins.inactive_members import router as inactive_members_router, Inactiv
 from .plugins.inactive_members import handlers as inactive_members_handlers
 from .plugins.chatbot import router as chatbot_router, ChatbotService
 from .plugins.chatbot import handlers as chatbot_handlers
+from .plugins.news_feeds import router as news_feeds_router, NewsFeedService
+from .plugins.news_feeds import handlers as news_feeds_handlers
 
 
 async def main() -> None:
@@ -50,6 +52,7 @@ async def main() -> None:
     dispatcher.include_router(help_desk_router)
     dispatcher.include_router(inactive_members_router)
     dispatcher.include_router(chatbot_router)
+    dispatcher.include_router(news_feeds_router)
     register_plugins(dispatcher)
 
     music_runtime.music_service = MusicService(settings)
@@ -63,6 +66,8 @@ async def main() -> None:
     inactive_members_handlers.database_path = settings.database_path
     inactive_members_handlers.inactive_service = inactive_service
     chatbot_handlers.chatbot_service = ChatbotService(settings, settings.database_path)
+    news_service = NewsFeedService(bot, settings.database_path)
+    news_feeds_handlers.news_service = news_service
 
     async def on_startup() -> None:
         try:
@@ -71,8 +76,10 @@ async def main() -> None:
             logging.exception("Music/MTProto client startup failed; bot polling will continue.")
         await vc_guard_service.start()
         await inactive_service.start()
+        await news_service.start()
 
     async def on_shutdown() -> None:
+        await news_service.stop()
         await inactive_service.stop()
         await vc_guard_service.stop()
         await music_runtime.music_service.stop()
