@@ -119,6 +119,16 @@ CREATE TABLE IF NOT EXISTS blocked_words (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY(chat_id, word)
 );
+CREATE TABLE IF NOT EXISTS game_sessions (
+  game_id TEXT PRIMARY KEY,
+  chat_id INTEGER NOT NULL,
+  game_type TEXT NOT NULL,
+  state_json TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'waiting',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_game_sessions_chat_type ON game_sessions(chat_id, game_type, status);
 CREATE TABLE IF NOT EXISTS plugin_settings (
   chat_id INTEGER NOT NULL,
   plugin TEXT NOT NULL,
