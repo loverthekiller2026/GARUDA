@@ -31,7 +31,10 @@ def test_music_video_id_accepts_youtube_ids_and_urls():
 
 
 def test_music_video_id_rejects_non_youtube_and_path_payloads():
-    import pytest
+    import asyncio
+from types import SimpleNamespace
+
+import pytest
 
     for value in (
         "https://example.com/video",
@@ -41,3 +44,19 @@ def test_music_video_id_rejects_non_youtube_and_path_payloads():
     ):
         with pytest.raises(ValueError):
             MusicService.video_id(value)
+
+
+
+def test_music_queue_rejects_more_than_twenty_tracks():
+    async def run():
+        settings = SimpleNamespace(
+            music_download_dir="./data/music",
+            shruthi_api_url="https://api01.shrutibots.site",
+            shruthi_api_key="test-key",
+        )
+        service = MusicService(settings)
+        service.queues[-1001] = [{"title": str(i)} for i in range(20)]
+        with pytest.raises(ValueError):
+            await service.enqueue(-1001, {"title": "21st"})
+
+    asyncio.run(run())
