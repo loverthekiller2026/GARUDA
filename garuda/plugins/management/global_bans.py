@@ -1,0 +1,175 @@
+from __future__ import annotations
+
+import html
+
+import aiosqlite
+from aiogram import Router
+from aiogram.dispatcher.event.bases import UNHANDLED
+from aiogram.enums import ChatMemberStatus
+from aiogram.exceptions import TelegramAPIError
+from aiogram.filters import Command
+from aiogram.types import ChatMemberUpdated, Message
+
+router = Router(name="global_bans")
+database_path: str | None = None
+
+
+async def _admin(message: Message) -> bool:
+    if not message.from_user or message.chat.type not in {"group", "supergroup"}:
+        await message.reply("⚠️ Group admin-മാർക്ക് മാത്രം.")
+        return False
+    try:
+        member = await message.bot.get_chat_member(message.chat.id, message.from_user.id)
+    except TelegramAPIError:
+        await message.reply("❌ Admin permission പരിശോധിക്കാനായില്ല.")
+        return False
+    if member.status not in {ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.CREATOR}:
+        await message.reply("⛔ Group admin ആയിരിക്കണം.")
+        return False
+    return True
+
+
+async def _target(message: Message) -> int | None:
+    if message.reply_to_message and message.reply_to_message.from_user:
+        return message.reply_to_message.from_user.id
+    parts = (message.text or "").split(maxsplit=2)
+    if len(parts) >= 2 and parts[1].isdigit():
+        return int(parts[1])
+    return None
+
+
+async def _register_group(chat_id: int, title: str) -> None:
+    async with aiosqlite.connect(database_path) as db:
+        await db.execute(
+            "INSERT INTO groups(chat_id, title) VALUES(?, ?) "
+            "ON CONFLICT(chat_id) DO UPDATE SET title=excluded.title",
+            (chat_id, title or ""),
+        )
+        await db.commit()
+
+
+async def _is_globally_banned(user_id: int) -> bool:
+    async with aiosqlite.connect(database_path) as db:
+        cursor = await db.execute("SELECT 1 FROM global_bans WHERE user_id=?", (user_id,))
+        return await cursor.fetchone() is not None
+
+
+@router.message(Command("gban"))
+async def global_ban(message: Message) -> None:
+    if not await _admin(message):
+        return
+    target = await _target(message)
+    if not target:
+        await message.reply("ഉപയോഗം: reply ചെയ്ത് <code>/gban reason</code> അല്ലെങ്കിൽ <code>/gban USER_ID reason</code>")
+        return
+    parts = (message.text or "").split(maxsplit=2)
+    if message.reply_to_message:
+        reason = parts[1] if len(parts) > 1 else "Global group ban"
+    else:
+        reason = parts[2] if len(parts) > 2 else "Global group ban"
+    await _register_group(message.chat.id, message.chat.title or "")
+    async with aiosqlite.connect(database_path) as db:
+        await db.execute(
+            "INSERT INTO global_bans(user_id, reason, issued_by) VALUES(?, ?, ?) "
+            "ON CONFLICT(user_id) DO UPDATE SET reason=excluded.reason, issued_by=excluded.issued_by",
+            (target, reason[:500], message.from_user.id if message.from_user else None),
+        )
+        cursor = await db.execute("SELECT chat_id FROM groups")
+        groups = [int(row[0]) for row in await cursor.fetchall()]
+        await db.commit()
+
+    succeeded = 0
+    for chat_id in groups:
+        try:
+            await message.bot.ban_chat_member(chat_id, target)
+            succeeded += 1
+        except TelegramAPIError:
+            continue
+    await message.reply(
+        f"🌐 Global ban saved for <code>{target}</code>. "
+        f"Ban applied in <b>{succeeded}/{len(groups)}</b> tracked groups."
+    )
+
+
+@router.message(Command("ungban"))
+async def global_unban(message: Message) -> None:
+    if not await _admin(message):
+        return
+    target = await _target(message)
+    if not target:
+        await message.reply("ഉപയോഗം: <code>/ungban USER_ID</code>")
+        return
+    await _register_group(message.chat.id, message.chat.title or "")
+    async with aiosqlite.connect(database_path) as db:
+        await db.execute("DELETE FROM global_bans WHERE user_id=?", (target,))
+        cursor = await db.execute("SELECT chat_id FROM groups")
+        groups = [int(row[0]) for row in await cursor.fetchall()]
+        await db.commit()
+
+    succeeded = 0
+    for chat_id in groups:
+        try:
+            await message.bot.unban_chat_member(chat_id, target, only_if_banned=True)
+            succeeded += 1
+        except TelegramAPIError:
+            continue
+    await message.reply(f"✅ Global ban നീക്കി. Unban applied in <b>{succeeded}/{len(groups)}</b> tracked groups.")
+
+
+@router.message(Command("gbanlist"))
+async def global_ban_list(message: Message) -> None:
+    if not await _admin(message):
+        return
+    async with aiosqlite.connect(database_path) as db:
+        cursor = await db.execute(
+            "SELECT user_id, reason FROM global_bans ORDER BY created_at DESC LIMIT 30"
+        )
+        rows = await cursor.fetchall()
+    if not rows:
+        await message.reply("📭 Global ban list ശൂന്യമാണ്.")
+        return
+    lines = ["🌐 <b>Global Ban List</b>"]
+    lines.extend(f"• <code>{int(uid)}</code> — {html.escape(str(reason)[:100])}" for uid, reason in rows)
+    await message.reply("\n".join(lines))
+
+
+@router.my_chat_member()
+async def bot_group_membership(update: ChatMemberUpdated) -> None:
+    if update.chat.type not in {"group", "supergroup"}:
+        return
+    status = update.new_chat_member.status
+    if status in {ChatMemberStatus.MEMBER, ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.CREATOR}:
+        await _register_group(update.chat.id, update.chat.title or "")
+    elif status in {ChatMemberStatus.LEFT, ChatMemberStatus.KICKED}:
+        async with aiosqlite.connect(database_path) as db:
+            await db.execute("DELETE FROM groups WHERE chat_id=?", (update.chat.id,))
+            await db.commit()
+
+
+@router.chat_member()
+async def enforce_global_ban_on_join(update: ChatMemberUpdated) -> None:
+    if update.chat.type not in {"group", "supergroup"}:
+        return
+    user = update.new_chat_member.user
+    if user.is_bot or update.new_chat_member.status in {ChatMemberStatus.LEFT, ChatMemberStatus.KICKED}:
+        return
+    if await _is_globally_banned(user.id):
+        try:
+            await update.bot.ban_chat_member(update.chat.id, user.id)
+        except TelegramAPIError:
+            pass
+
+
+@router.message()
+async def register_group_and_enforce(message: Message):
+    if message.chat.type not in {"group", "supergroup"}:
+        return UNHANDLED
+    await _register_group(message.chat.id, message.chat.title or "")
+    if message.from_user and not message.from_user.is_bot and await _is_globally_banned(message.from_user.id):
+        try:
+            await message.bot.ban_chat_member(message.chat.id, message.from_user.id)
+            await message.delete()
+            return None
+        except TelegramAPIError:
+            pass
+    return UNHANDLED
