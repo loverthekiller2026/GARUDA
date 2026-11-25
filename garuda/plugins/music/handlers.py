@@ -5,7 +5,7 @@ from aiogram import Router
 from aiogram.filters import Command
 from aiogram.types import Message
 
-from .service import music_service
+from . import service as music_runtime
 
 router = Router(name="music")
 log = logging.getLogger(__name__)
