@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import html
 import logging
 import os
 import random
@@ -303,7 +304,7 @@ class MusicService:
         lines = ["🎶 <b>GARUDA Music Queue</b>"]
         for index, song in enumerate(queue[:20]):
             prefix = "▶️" if index == 0 and chat_id in self.playing else f"{index + 1}."
-            lines.append(f"{prefix} {song.get('title', 'Unknown')} — {song.get('duration', '?')}")
+            lines.append(f"{prefix} {html.escape(str(song.get('title', 'Unknown')))} — {html.escape(str(song.get('duration', '?')))}")
         return "\n".join(lines)
 
 
