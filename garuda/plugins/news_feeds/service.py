@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import html
+import ipaddress
 import logging
 import re
 import xml.etree.ElementTree as ET
@@ -76,12 +77,28 @@ def parse_feed_xml(payload: bytes) -> tuple[str, list[dict[str, str]]]:
 
 
 def validate_feed_url(url: str) -> str:
-    parsed = urlparse(url.strip())
+    value = url.strip()
+    parsed = urlparse(value)
     if parsed.scheme != "https" or not parsed.hostname:
         raise ValueError("HTTPS RSS URL മാത്രം അനുവദിക്കും.")
-    if parsed.hostname in {"localhost", "127.0.0.1", "::1"}:
-        raise ValueError("Local URLs അനുവദിക്കില്ല.")
-    return url.strip()
+    if parsed.username or parsed.password:
+        raise ValueError("URL-ൽ username/password അനുവദിക്കില്ല.")
+    host = parsed.hostname.casefold().rstrip(".")
+    if host == "localhost" or host.endswith((".localhost", ".local", ".internal")):
+        raise ValueError("Local/private host URLs അനുവദിക്കില്ല.")
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("RSS URL port ശരിയല്ല.") from exc
+    if port not in (None, 443):
+        raise ValueError("HTTPS port 443 മാത്രം അനുവദിക്കും.")
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        address = None
+    if address is not None and not address.is_global:
+        raise ValueError("Private/reserved IP addresses അനുവദിക്കില്ല.")
+    return value
 
 
 class NewsFeedService:
@@ -109,7 +126,10 @@ class NewsFeedService:
             async with session.get(
                 url,
                 headers={"User-Agent": "GARUDA-NewsBot/1.0", "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml"},
+                allow_redirects=False,
             ) as response:
+                if response.status in {301, 302, 303, 307, 308}:
+                    raise RuntimeError("RSS URL redirects; configure the final HTTPS feed URL directly.")
                 if response.status != 200:
                     raise RuntimeError(f"RSS HTTP {response.status}")
                 if response.content_length and response.content_length > 2_000_000:
