@@ -78,6 +78,14 @@ async def open_ticket(message: Message) -> None:
 
     async with aiosqlite.connect(database_path) as db:
         cursor = await db.execute(
+            "SELECT COUNT(*) FROM help_tickets WHERE user_id=? AND status='open'",
+            (message.from_user.id,),
+        )
+        open_count = int((await cursor.fetchone())[0])
+        if open_count >= 3:
+            await message.answer("⚠️ ഒരേസമയം പരമാവധി 3 open tickets മാത്രം അനുവദിക്കും. പഴയ ticket close ചെയ്യുക.")
+            return
+        cursor = await db.execute(
             "INSERT INTO help_tickets(user_id, support_chat_id, subject) VALUES(?, ?, ?)",
             (message.from_user.id, support_chat_id, subject),
         )
