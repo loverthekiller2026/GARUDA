@@ -16,6 +16,10 @@ class Settings(BaseSettings):
     shruthi_api_url: str = "https://api01.shrutibots.site"
     shruthi_api_key: str | None = None
     music_download_dir: str = "/data/music"
+    # Optional OpenAI-compatible multilingual chatbot provider.
+    chatbot_api_url: str | None = None
+    chatbot_api_key: str | None = None
+    chatbot_model: str | None = None
 
     @property
     def database_file(self) -> Path:
