@@ -81,6 +81,8 @@ def new_ludo(players: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def ludo_roll(state: dict[str, Any]) -> tuple[int, str]:
+    if state.get("rolled"):
+        raise ValueError("Choose a token before rolling again.")
     players = state["players"]
     idx = state["turn"]
     pid = str(players[idx]["id"])
@@ -98,6 +100,10 @@ def ludo_roll(state: dict[str, Any]) -> tuple[int, str]:
 
 
 def ludo_move(state: dict[str, Any], token: int) -> str:
+    if not state.get("rolled") or state.get("dice") is None:
+        raise ValueError("Roll the dice before choosing a token.")
+    if token not in range(4):
+        raise ValueError("Invalid token selection.")
     player = state["players"][state["turn"]]
     pid = str(player["id"])
     roll = state["dice"]
