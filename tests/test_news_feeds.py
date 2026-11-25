@@ -53,10 +53,14 @@ def test_feed_dns_resolver_rejects_private_resolution():
     async def run():
         resolver = _PublicDNSResolver()
 
-        async def private_resolution(host, port, family):
-            return [{"host": "127.0.0.1"}]
+        class FakeResolver:
+            async def resolve(self, host, port, family):
+                return [{"host": "127.0.0.1"}]
 
-        resolver._resolver.resolve = private_resolution
+            async def close(self):
+                return None
+
+        resolver._resolver = FakeResolver()
         with pytest.raises(OSError):
             await resolver.resolve("attacker.example", 443)
         await resolver.close()
