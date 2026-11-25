@@ -56,7 +56,7 @@ Built and Managed by GPT and Team PANDAVAAS
 </p>
 ## Project status
 
-The repository contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 14 plugins. The Music plugin now includes YouTube search, Shruthi API downloads, voice-chat audio/video playback, queue controls, audio download, FFmpeg-based karaoke approximation, and a Kerala radio station catalogue. Management, VC Guard, Spam Words, and Welcome & Goodbye have initial implementations; the other plugin directories remain scaffolding. Do not call the bot production-ready until automated tests, dependency/API checks, and live Telegram voice-chat tests pass.
+The repository contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 14 plugins. The Music plugin now includes YouTube search, Shruthi API downloads, voice-chat audio/video playback, queue controls, audio download, FFmpeg-based karaoke approximation, and a Kerala radio station catalogue. Management, VC Guard, Spam Words, Welcome & Goodbye, and Smart Poll have initial implementations; the other plugin directories remain scaffolding. Do not call the bot production-ready until automated tests, dependency/API checks, and live Telegram voice-chat tests pass.
 
 ## Stack
 
@@ -199,3 +199,13 @@ Group admins can configure custom member join/leave messages:
 - `/goodbye on|off|status`
 
 Supported placeholders: `{first_name}`, `{full_name}`, `{username}`, `{user_id}`, and `{chat_title}`. User-supplied placeholder values are HTML-escaped. Telegram must deliver `chat_member` updates, so the bot must be an administrator in the group.
+
+
+## Smart Poll & Election (Plugin 13)
+
+- `/poll Question | Option 1 | Option 2` — create an anonymous Telegram poll.
+- `/election Question | Option 1 | Option 2` — create a non-anonymous election poll.
+- `/pollclose` — reply to an open poll and close it (group admins only).
+- `/pollinfo` — reply to a poll to display the vote counts currently available in that message update.
+
+Telegram allows 2–10 options per poll. Election polls are non-anonymous, so voters' choices are visible according to Telegram's poll behavior.
