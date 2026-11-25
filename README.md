@@ -91,7 +91,10 @@ Create a Railway project from this GitHub repository and deploy from **main**. I
 | `BOT_TOKEN` | Yes | Create a bot with Telegram's official **@BotFather** using `/newbot`, then copy its API token. |
 | `BOT_OWNER_ID` | Recommended | Your numeric Telegram user ID. Obtain it from a trusted Telegram ID utility bot and verify the returned ID. |
 | `DATABASE_PATH` | Yes on Railway | Set `/data/garuda.sqlite3`. Attach a Railway Volume mounted at `/data`; without persistent storage SQLite data can be lost when the container is replaced. |
-| `LOG_LEVEL` | Optional | Usually `INFO`; use `DEBUG` only temporarily for troubleshooting. |\n| `CHATBOT_API_URL` | Chat Bot | OpenAI-compatible chat-completions endpoint from your chosen AI provider. |\n| `CHATBOT_API_KEY` | Chat Bot | API key issued by that provider; keep it secret. |\n| `CHATBOT_MODEL` | Chat Bot | Exact model identifier supported by the provider. |
+| `LOG_LEVEL` | Optional | Usually `INFO`; use `DEBUG` only temporarily for troubleshooting. |
+| `CHATBOT_API_URL` | Chat Bot | OpenAI-compatible chat-completions endpoint from your chosen AI provider. |
+| `CHATBOT_API_KEY` | Chat Bot | API key issued by that provider; keep it secret. |
+| `CHATBOT_MODEL` | Chat Bot | Exact model identifier supported by the provider. |
 | `PYROGRAM_API_ID` | Music + VC Guard | Get your own Telegram API ID at **https://my.telegram.org** under API development tools. |
 | `PYROGRAM_API_HASH` | Music + VC Guard | The API hash shown beside the API ID at **https://my.telegram.org**. Treat it as a secret. |
 | `PYROGRAM_SESSION_STRING` | Music + VC Guard | Generate a Pyrogram StringSession locally with a trusted session generator using your own Telegram account. Put the resulting string directly into Railway Variables. Never share it; it grants access to that Telegram account. |
