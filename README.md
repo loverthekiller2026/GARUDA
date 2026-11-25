@@ -56,7 +56,7 @@ Built and Managed by GPT and Team PANDAVAAS
 </p>
 ## Project status
 
-The repository contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 14 plugins. The Music plugin now includes YouTube search, Shruthi API downloads, voice-chat audio/video playback, queue controls, audio download, FFmpeg-based karaoke approximation, and a Kerala radio station catalogue. Management (including shared group-ban registry), VC Guard, Spam Words, Welcome & Goodbye, Smart Poll, Help Desk, Inactive Members, multilingual Chat Bot, RSS News Feeds, Smart Group Intelligence, and Anti-Fraud have initial implementations. Games now has interactive Chess, Ludo, UNO and Blackjack flows; SM Feed is waiting for the user's platform selection and official API configuration. Do not call the bot production-ready until automated tests, dependency/API checks, and live Telegram voice-chat tests pass.
+The repository contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 14 plugins. The Music plugin now includes YouTube search, Shruthi API downloads, voice-chat audio/video playback, queue controls, audio download, FFmpeg-based karaoke approximation, and a Kerala radio station catalogue. Management (including shared group-ban registry), VC Guard, Spam Words, Welcome & Goodbye, Smart Poll, Help Desk, Inactive Members, multilingual Chat Bot, RSS News Feeds, Smart Group Intelligence, and Anti-Fraud have initial implementations. Games now has interactive Chess, Ludo, UNO and Blackjack flows; SM Feed has an official-API-only polling implementation for YouTube, Instagram Professional accounts and Facebook Pages; it requires the corresponding API credentials and account permissions. Do not call the bot production-ready until automated tests, dependency/API checks, and live Telegram voice-chat tests pass.
 
 ## Stack
 
@@ -95,6 +95,10 @@ Create a Railway project from this GitHub repository and deploy from **main**. I
 | `CHATBOT_API_URL` | Chat Bot | OpenAI-compatible chat-completions endpoint from your chosen AI provider. |
 | `CHATBOT_API_KEY` | Chat Bot | API key issued by that provider; keep it secret. |
 | `CHATBOT_MODEL` | Chat Bot | Exact model identifier supported by the provider. |
+| `SMFEED_YOUTUBE_API_KEY` | SM Feed | Google Cloud Console: enable YouTube Data API v3 and create an API key. |
+| `SMFEED_INSTAGRAM_ACCESS_TOKEN` | SM Feed | Instagram API with Instagram Login token for a Professional (Business/Creator) account with `instagram_business_basic` permission. |
+| `SMFEED_FACEBOOK_PAGE_ACCESS_TOKEN` | SM Feed | Page access token from a Meta app; reading a Page feed requires `pages_read_engagement` and suitable Page access. |
+| `META_GRAPH_API_VERSION` | SM Feed | Meta Graph API version; default `v27.0`. |
 | `PYROGRAM_API_ID` | Music + VC Guard | Get your own Telegram API ID at **https://my.telegram.org** under API development tools. |
 | `PYROGRAM_API_HASH` | Music + VC Guard | The API hash shown beside the API ID at **https://my.telegram.org**. Treat it as a secret. |
 | `PYROGRAM_SESSION_STRING` | Music + VC Guard | Generate a Pyrogram StringSession locally with a trusted session generator using your own Telegram account. Put the resulting string directly into Railway Variables. Never share it; it grants access to that Telegram account. |
@@ -316,3 +320,25 @@ Multiplayer games run in groups with Telegram inline buttons. UNO hands are deli
 ## SM Feed (Plugin 5)
 
 The SM Feed connector needs a platform-specific implementation. Official API access differs between YouTube, Instagram, Facebook and X; some platforms require an app review, page/account permissions, OAuth tokens and paid/limited API tiers. No unofficial scraping or account-password collection will be used. The exact providers and credentials must be selected before enabling polling and automatic group posting.
+
+
+## SM Feed — official API integration (Plugin 5)
+
+Only official platform APIs are used. No scraping, unofficial endpoints, browser cookies or account passwords are accepted.
+
+Configure these Railway Variables before adding sources:
+
+- `SMFEED_YOUTUBE_API_KEY`: Google Cloud project → enable YouTube Data API v3 → create an API key. GARUDA resolves a channel's uploads playlist and checks its newest videos.
+- `SMFEED_INSTAGRAM_ACCESS_TOKEN`: Instagram API with Instagram Login token for an Instagram **Business or Creator** account. The integration reads that account's media through the official Graph API. Personal/consumer accounts are not supported. The token needs `instagram_business_basic`.
+- `SMFEED_FACEBOOK_PAGE_ACCESS_TOKEN`: Page access token for a Page you manage. The Page Feed API requires `pages_read_engagement` and suitable Page access. A Page ID is used as the source.
+- `META_GRAPH_API_VERSION`: optional; defaults to `v27.0`.
+
+Group admin commands:
+
+- `/smfeed add youtube UC_CHANNEL_ID`
+- `/smfeed add instagram IG_USER_ID`
+- `/smfeed add facebook PAGE_ID`
+- `/smfeed remove PLATFORM ID`
+- `/smfeed list`, `/smfeed on`, `/smfeed off`
+
+GARUDA checks for new posts every 90 seconds and posts newly detected items only; adding a source records its latest item first, so it does not backfill old posts. Each platform credential is configured once per Railway service and can be used for multiple subscribed groups. The Instagram token must belong to the professional account whose numeric ID is added. The Facebook token must be authorized to read the Page whose ID is added. Meta may require app review/Advanced Access for use beyond app-role/test accounts; credentials and permissions must be approved by the platform owner. YouTube API quota limits apply.
