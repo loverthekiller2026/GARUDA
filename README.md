@@ -56,7 +56,7 @@ Built and Managed by GPT and Team PANDAVAAS
 </p>
 ## Project status
 
-The repository contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 14 plugins. The Music plugin now includes YouTube search, Shruthi API downloads, voice-chat audio/video playback, queue controls, audio download, FFmpeg-based karaoke approximation, and a Kerala radio station catalogue. Management (including shared group-ban registry), VC Guard, Spam Words, Welcome & Goodbye, Smart Poll, Help Desk, Inactive Members, multilingual Chat Bot, RSS News Feeds, Smart Group Intelligence, and Anti-Fraud have initial implementations; Games and SM Feed still need implementation. Do not call the bot production-ready until automated tests, dependency/API checks, and live Telegram voice-chat tests pass.
+The repository contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 14 plugins. The Music plugin now includes YouTube search, Shruthi API downloads, voice-chat audio/video playback, queue controls, audio download, FFmpeg-based karaoke approximation, and a Kerala radio station catalogue. Management (including shared group-ban registry), VC Guard, Spam Words, Welcome & Goodbye, Smart Poll, Help Desk, Inactive Members, multilingual Chat Bot, RSS News Feeds, Smart Group Intelligence, and Anti-Fraud have initial implementations. Games now has interactive Chess, Ludo, UNO and Blackjack flows; SM Feed is waiting for the user's platform selection and official API configuration. Do not call the bot production-ready until automated tests, dependency/API checks, and live Telegram voice-chat tests pass.
 
 ## Stack
 
@@ -297,3 +297,22 @@ A GARUDA global ban is **not** a Telegram-wide ban. It applies only to groups wh
 - Private `/help`: detailed private help panel with dashboard navigation.
 - Group `/help`: compact group command panel.
 - Group moderation, playback, alerts and ticket messages use short status-style replies; private chatbot/ticket conversations use their own DM presentation.
+
+
+## Games plugin (Plugin 9)
+
+The Games plugin is registered in the bot and stores game sessions in SQLite.
+
+| Command | Game | Players |
+|---|---|---:|
+| `/chess` | Chess with legal move validation and check/checkmate detection | 2 |
+| `/ludo` | Ludo with dice, four tokens per player, captures and exact finish | 2–4 |
+| `/uno` | UNO with colour/number/action matching, Skip, Reverse, Draw Two and Wild cards | 2–6 |
+| `/cards` | Blackjack against the dealer | 1 per hand |
+| `/games` | Show the arcade menu | — |
+
+Multiplayer games run in groups with Telegram inline buttons. UNO hands are delivered by private message; each player must start a private chat with GARUDA before asking to view their hand. Chess promotion currently auto-promotes to a queen. Ludo uses a simplified shared-track ruleset and is not advertised as a full tournament-grade implementation.
+
+## SM Feed (Plugin 5)
+
+The SM Feed connector needs a platform-specific implementation. Official API access differs between YouTube, Instagram, Facebook and X; some platforms require an app review, page/account permissions, OAuth tokens and paid/limited API tiers. No unofficial scraping or account-password collection will be used. The exact providers and credentials must be selected before enabling polling and automatic group posting.
