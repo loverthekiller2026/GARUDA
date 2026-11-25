@@ -12,6 +12,10 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("DATABASE_PATH", "DATABASE"),
     )
     log_level: str = "INFO"
+    # Optional direct image URLs for the bot's public command UI.
+    start_image_url: str | None = None
+    ping_image_url: str | None = None
+    help_image_url: str | None = None
     # Music plugin: Pyrogram StringSession authentication only.
     pyrogram_api_id: int | None = None
     pyrogram_api_hash: str | None = None
