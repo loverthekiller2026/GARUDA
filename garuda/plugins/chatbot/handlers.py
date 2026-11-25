@@ -139,5 +139,5 @@ async def group_chat(message: Message) -> None:
         return
     prompt = text
     if mentioned and _bot_identity.username:
-        prompt = re.sub(rf"@{re.escape(_bot_identity.username)}\\b", "", prompt, flags=re.IGNORECASE).strip()
+        prompt = re.sub(rf"@{re.escape(_bot_identity.username)}\b", "", prompt, flags=re.IGNORECASE).strip()
     await _respond(message, prompt)
