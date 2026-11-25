@@ -152,7 +152,7 @@ Railway variables for this plugin:
 - `PYROGRAM_SESSION_STRING`: generate a Pyrogram StringSession locally; store only in Railway Variables
 - `SHRUTHI_API_URL`: defaults to `https://api01.shrutibots.site`
 - `SHRUTHI_API_KEY`: obtain from the Shruthi API provider bot `@SHRUTIAPIBOT`
-- `MUSIC_DOWNLOAD_DIR`: defaults to `/data/music`; attach a Railway Volume at `/data`
+- `MUSIC_DOWNLOAD_DIR`: set `/data/music` in Railway Variables; attach a Railway Volume mounted at `/data`
 
 The API key is intentionally read from an environment variable instead of being
 copied into source code. The assistant account must be a member of the target
