@@ -168,6 +168,8 @@ class MusicService:
 
     async def enqueue(self, chat_id: int, song: dict) -> int:
         queue = self.queues.setdefault(chat_id, [])
+        if len(queue) >= 20:
+            raise ValueError("Music queue full ആണ്. പരമാവധി 20 tracks മാത്രം.")
         queue.append(song)
         if chat_id not in self.playing:
             await self.play_next(chat_id)
