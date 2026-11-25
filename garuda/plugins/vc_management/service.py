@@ -117,7 +117,10 @@ class VCGuardService:
     async def scan_chat(self, chat_id: int) -> None:
         participants = await self._active_call(chat_id)
         if participants is None:
-            self._present.pop(chat_id, None)
+            for user_id in self._present.pop(chat_id, set()):
+                key = (chat_id, user_id)
+                self._checked_at.pop(key, None)
+                self._alerted.discard(key)
             return
         current: set[int] = set()
         now = time.monotonic()
