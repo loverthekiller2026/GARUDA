@@ -93,11 +93,16 @@ async def unmute_user(message: Message) -> None:
     if not target:
         await message.reply("ഉപയോഗം: /unmute USER_ID")
         return
-    permissions = ChatPermissions(can_send_messages=True, can_send_audios=True,
-        can_send_documents=True, can_send_photos=True, can_send_videos=True,
-        can_send_video_notes=True, can_send_voice_notes=True, can_send_polls=True,
-        can_send_other_messages=True, can_add_web_page_previews=True)
-    await _run(message, lambda: message.bot.restrict_chat_member(message.chat.id, target, permissions), "🔊 User-ന്റെ mute നീക്കി.")
+    async def action():
+        chat = await message.bot.get_chat(message.chat.id)
+        permissions = chat.permissions or ChatPermissions(
+            can_send_messages=True, can_send_audios=True,
+            can_send_documents=True, can_send_photos=True, can_send_videos=True,
+            can_send_video_notes=True, can_send_voice_notes=True, can_send_polls=True,
+            can_send_other_messages=True, can_add_web_page_previews=True,
+        )
+        await message.bot.restrict_chat_member(message.chat.id, target, permissions)
+    await _run(message, action, "🔊 User-ന്റെ mute നീക്കി; group default permissions restore ചെയ്തു.")
 
 
 @router.message(Command("kick"))
