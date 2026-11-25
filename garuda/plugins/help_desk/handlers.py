@@ -77,8 +77,8 @@ async def open_ticket(message: Message) -> None:
         await message.answer("❌ Ticket database unavailable.")
         return
     subject = (message.text or "").partition(" ")[2].strip()
-    if not subject or len(subject) > 3000:
-        await message.answer("ഉപയോഗം: <code>/ticket Describe your issue here</code> (3000 characters വരെ)")
+    if not subject or len(subject) > 700:
+        await message.answer("ഉപയോഗം: <code>/ticket Describe your issue here</code> (700 characters വരെ)")
         return
     support_chat_id = await _support_group_id()
     if support_chat_id is None:
@@ -116,8 +116,13 @@ async def open_ticket(message: Message) -> None:
             f"Close: <code>/ticketclose {ticket_id}</code>",
         )
     except Exception as exc:
+        # Roll back the orphaned ticket so it does not consume the user's open-ticket quota.
+        async with aiosqlite.connect(database_path) as db:
+            await db.execute("DELETE FROM help_ticket_messages WHERE ticket_id=?", (ticket_id,))
+            await db.execute("DELETE FROM help_tickets WHERE ticket_id=?", (ticket_id,))
+            await db.commit()
         await message.answer(
-            f"⚠️ Ticket #{ticket_id} create ചെയ്തു, പക്ഷേ support group-ലേക്ക് അയയ്ക്കാനായില്ല: "
+            f"⚠️ Ticket അയയ്ക്കാനായില്ല; create ചെയ്ത record rollback ചെയ്തു: "
             f"<code>{html.escape(str(exc)[:160])}</code>"
         )
         return
@@ -137,6 +142,9 @@ async def user_ticket_message(message: Message) -> None:
         await message.answer("ഉപയോഗം: <code>/ticketmsg ticket_id your message</code>")
         return
     ticket_id, body = int(args[1]), args[2].strip()
+    if not body or len(body) > 700:
+        await message.answer("Message 1–700 characters ആയിരിക്കണം.")
+        return
     ticket = await _ticket(ticket_id)
     if not ticket or ticket[1] != message.from_user.id:
         await message.answer("❌ Ticket കണ്ടെത്താനായില്ല.")
@@ -174,6 +182,9 @@ async def support_ticket_reply(message: Message) -> None:
         await message.reply("ഉപയോഗം: <code>/ticketreply ticket_id your reply</code>")
         return
     ticket_id, body = int(args[1]), args[2].strip()
+    if not body or len(body) > 700:
+        await message.reply("Reply 1–700 characters ആയിരിക്കണം.")
+        return
     ticket = await _ticket(ticket_id)
     if not ticket or ticket[2] != message.chat.id:
         await message.reply("❌ ഈ support group-ൽ ആ ticket ലഭ്യമല്ല.")
