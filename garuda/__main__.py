@@ -34,6 +34,9 @@ from .plugins.group_intelligence import router as group_intelligence_router
 from .plugins.group_intelligence import handlers as group_intelligence_handlers
 from .plugins.anti_fraud import router as anti_fraud_router, FraudDetector
 from .plugins.anti_fraud import handlers as anti_fraud_handlers
+from .plugins.management import handlers as management_handlers
+from .plugins.management.global_bans import router as global_bans_router
+from .plugins.management import global_bans as global_bans_handlers
 
 
 async def main() -> None:
@@ -59,6 +62,7 @@ async def main() -> None:
     dispatcher.include_router(news_feeds_router)
     dispatcher.include_router(group_intelligence_router)
     dispatcher.include_router(anti_fraud_router)
+    dispatcher.include_router(global_bans_router)
     register_plugins(dispatcher)
 
     music_runtime.music_service = MusicService(settings)
@@ -77,6 +81,8 @@ async def main() -> None:
     group_intelligence_handlers.database_path = settings.database_path
     anti_fraud_handlers.database_path = settings.database_path
     anti_fraud_handlers.fraud_detector = FraudDetector(settings)
+    management_handlers.database_path = settings.database_path
+    global_bans_handlers.database_path = settings.database_path
 
     async def on_startup() -> None:
         try:
