@@ -75,6 +75,8 @@ async def poll_command(message: Message) -> None:
 
 @router.message(Command("election"))
 async def election_command(message: Message) -> None:
+    if not await _admin(message):
+        return
     await _create_poll(message, election=True)
 
 
