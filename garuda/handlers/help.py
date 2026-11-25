@@ -1,24 +1,47 @@
 from aiogram import Router
+from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command
 from aiogram.types import Message
 
+from ..config import Settings
 from .start import build_start_keyboard, build_start_text
 
 router = Router(name="help_ui")
 
 
+async def _answer_help(message: Message, text: str, image_url: str | None, *, keyboard=None, reply=False) -> None:
+    if image_url:
+        try:
+            if reply:
+                await message.reply_photo(image_url, caption=text, reply_markup=keyboard)
+            else:
+                await message.answer_photo(image_url, caption=text, reply_markup=keyboard)
+            return
+        except TelegramAPIError:
+            # Fall back to text if Telegram cannot fetch the configured image.
+            pass
+    if reply:
+        await message.reply(text, reply_markup=keyboard)
+    else:
+        await message.answer(text, reply_markup=keyboard)
+
+
 @router.message(Command("help", "commands"))
 async def help_handler(message: Message) -> None:
+    image_url = Settings().help_image_url
     if message.chat.type == "private":
-        await message.answer(
+        await _answer_help(
+            message,
             "📚 <b>GARUDA PRIVATE HELP</b>\n"
             "━━━━━━━━━━━━━━━━━━━━\n"
             "Use the dashboard below to explore each feature, its commands, and setup requirements.\n\n"
             "For group moderation, add GARUDA to your group and promote it with the permissions each feature needs.",
-            reply_markup=build_start_keyboard(),
+            image_url,
+            keyboard=build_start_keyboard(),
         )
         return
-    await message.reply(
+    await _answer_help(
+        message,
         "🦅 <b>GARUDA GROUP QUICK MENU</b>\n"
         "━━━━━━━━━━━━━━━━━━━━\n"
         "🛡 Moderation: <code>/ban</code> <code>/mute</code> <code>/warn</code> <code>/gban</code>\n"
@@ -28,7 +51,9 @@ async def help_handler(message: Message) -> None:
         "📊 Insights: <code>/groupstats</code> <code>/topmembers</code>\n"
         "🗳 Polls: <code>/poll Question | A | B</code>\n"
         "🎫 Support: open a private DM with <code>/ticket your issue</code>\n\n"
-        "Admin setup commands are available in GARUDA's private <code>/start</code> dashboard."
+        "Admin setup commands are available in GARUDA's private <code>/start</code> dashboard.",
+        image_url,
+        reply=True,
     )
 
 
@@ -42,4 +67,4 @@ async def about_handler(message: Message) -> None:
             "A modular toolkit for moderation, safety, music, AI and community operations."
         )
     else:
-        await message.reply("🦅 <b>GARUDA</b> — safer, smarter Telegram communities.");
+        await message.reply("🦅 <b>GARUDA</b> — safer, smarter Telegram communities.")
