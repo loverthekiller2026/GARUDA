@@ -56,7 +56,7 @@ Built and Managed by GPT and Team PANDAVAAS
 </p>
 ## Project status
 
-The repository contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 14 plugins. The Music plugin now includes YouTube search, Shruthi API downloads, voice-chat audio/video playback, queue controls, audio download, FFmpeg-based karaoke approximation, and a Kerala radio station catalogue. Management and VC Guard commands are partially implemented; the other plugin directories remain scaffolding. Do not call the bot production-ready until automated tests, dependency/API checks, and live Telegram voice-chat tests pass.
+The repository contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 14 plugins. The Music plugin now includes YouTube search, Shruthi API downloads, voice-chat audio/video playback, queue controls, audio download, FFmpeg-based karaoke approximation, and a Kerala radio station catalogue. Management, VC Guard, and Spam Words have initial implementations; the other plugin directories remain scaffolding. Do not call the bot production-ready until automated tests, dependency/API checks, and live Telegram voice-chat tests pass.
 
 ## Stack
 
@@ -175,3 +175,15 @@ Commands (group admins only):
 - `/vcguard action ban` — attempt to ban non-members from the group; requires the bot's **Ban Users** admin permission.
 
 **Important limitations:** this is detection after a participant appears in an active voice chat, not a pre-join gate. The monitor polls approximately every eight seconds and relies on Telegram returning the call participant list; hidden participant lists, MTProto errors, or API outages can prevent detection. A successful group ban does not constitute a guarantee that Telegram instantly removes an already-connected voice participant from every call client. Test this in a private test group before relying on automatic bans. The monitor needs the same Pyrogram API ID, API hash, and StringSession variables documented above. The user account represented by that StringSession must also be a member of each group it monitors; the bot itself must be a group admin.
+
+
+## Spam Words (Plugin 6)
+
+Group admins can configure a separate blocked-word list for each group:
+
+- `/spamfilter on` / `/spamfilter off` / `/spamfilter status`
+- `/addbadword <word or phrase>`
+- `/delbadword <word or phrase>`
+- `/badwords`
+
+When enabled, messages containing an exact normalized blocked word or phrase are deleted. Admin messages and slash commands are exempt. The bot needs message-delete permission. This is a configurable phrase filter, not an AI moderation classifier; evasive spellings and context-dependent meanings may not be detected correctly.
