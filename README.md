@@ -123,3 +123,29 @@ Run `pytest -q`. GitHub Actions is configured to run tests on pushes to `main`. 
 ## Security
 
 Never commit `.env`, bot tokens, API hashes, Pyrogram session strings, user session files, or cookies. If a token/session is exposed, revoke it using the relevant Telegram account controls and generate a replacement.
+
+
+## Music plugin (Plugin 2)
+
+The Music plugin ports the Shruthi download contract used by the private
+`loverthekiller2026/ShizuMusic` repository without changing its endpoint or
+query parameter names:
+
+- YouTube search: `py-yt-search` (YouTube only)
+- Audio: `GET {SHRUTHI_API_URL}/download?url={video_id}&type=audio&api_key={key}`
+- Video: `GET {SHRUTHI_API_URL}/download?url={video_id}&type=video&api_key={key}`
+- Voice playback: Pyrogram StringSession + PyTgCalls
+- Commands: `/play`, `/vplay`, `/pause`, `/resume`, `/skip`, `/stop`, `/queue`
+
+Railway variables for this plugin:
+
+- `PYROGRAM_API_ID`, `PYROGRAM_API_HASH`: create at https://my.telegram.org
+- `PYROGRAM_SESSION_STRING`: generate a Pyrogram StringSession locally; store only in Railway Variables
+- `SHRUTHI_API_URL`: defaults to `https://api01.shrutibots.site`
+- `SHRUTHI_API_KEY`: obtain from the Shruthi API provider bot `@SHRUTIAPIBOT`
+- `MUSIC_DOWNLOAD_DIR`: defaults to `/data/music`; attach a Railway Volume at `/data`
+
+The API key is intentionally read from an environment variable instead of being
+copied into source code. The assistant account must be a member of the target
+group and have permission to join/manage its voice chat. The bot itself must
+also be present in the group. Keep the StringSession and API key private.
