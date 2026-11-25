@@ -8,6 +8,7 @@ from .database import Database
 from .handlers.start import router as start_router
 from .handlers.callbacks import router as callbacks_router
 from .plugins.registry import register_plugins
+from .plugins.management.handlers import router as management_router
 
 async def main() -> None:
     settings = Settings()
@@ -18,6 +19,7 @@ async def main() -> None:
     dispatcher = Dispatcher()
     dispatcher.include_router(start_router)
     dispatcher.include_router(callbacks_router)
+    dispatcher.include_router(management_router)
     register_plugins(dispatcher)
     try:
         await dispatcher.start_polling(bot)
