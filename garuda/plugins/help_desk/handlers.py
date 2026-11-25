@@ -10,6 +10,7 @@ from aiogram.types import Message
 
 router = Router(name="help_desk")
 database_path: str | None = None
+bot_owner_id: int | None = None
 
 
 async def _support_group_id() -> int | None:
@@ -47,6 +48,14 @@ async def _ticket(ticket_id: int):
 
 @router.message(Command("ticketsetup"))
 async def ticket_setup(message: Message) -> None:
+    # This setting is global (chat_id=0), so group admins must not be able
+    # to redirect every user's support tickets to an arbitrary group.
+    if not message.from_user or bot_owner_id is None or message.from_user.id != bot_owner_id:
+        await message.reply("⛔ BOT_OWNER_ID configure ചെയ്ത bot owner-ന് മാത്രം support group set ചെയ്യാം.")
+        return
+    if message.chat.type not in {"group", "supergroup"}:
+        await message.reply("⚠️ Support group-ൽ /ticketsetup ഉപയോഗിക്കുക.")
+        return
     if not await _is_admin(message):
         return
     async with aiosqlite.connect(database_path) as db:
