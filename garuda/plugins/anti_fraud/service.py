@@ -56,12 +56,14 @@ def heuristic_scan(text: str, urls: list[str], trusted_domains: set[str] | None 
     reasons: list[str] = []
     lowered = (text or "").casefold()
     bait = [phrase for phrase in BAIT_PHRASES if phrase in lowered]
+    has_untrusted_url = False
 
     for raw_url in urls:
         parsed = urlparse(raw_url if "://" in raw_url else f"https://{raw_url}")
         host = (parsed.hostname or "").casefold().rstrip(".")
         if not host or _trusted(host, trusted_domains):
             continue
+        has_untrusted_url = True
         if host in SHORTENERS:
             score += 2
             reasons.append(f"URL shortener: {host}")
@@ -85,7 +87,7 @@ def heuristic_scan(text: str, urls: list[str], trusted_domains: set[str] | None 
                 reasons.append(f"Possible {brand} impersonation domain")
                 break
 
-    if urls and bait:
+    if has_untrusted_url and bait:
         score += 2
         reasons.append("Scam-style urgency, credential, prize or wallet wording")
 
