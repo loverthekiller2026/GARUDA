@@ -1,6 +1,8 @@
-![GARUDA Official Poster](https://files.catbox.moe/ber2l1.jfif)
-<h1 align="center">🦅 GARUDA 🦅</h1>
 
+<h1 align="center">🦅 GARUDA 🦅</h1>
+<div align="center">
+  <img src="https://files.catbox.moe/ber2l1.jfif" alt="GARUDA Official Poster" width="100%">
+</div>
 <p align="center">
   <b>ADVANCED TELEGRAM GROUP MANAGEMENT & VOICE CHAT PLAYER</b>
 </p>
