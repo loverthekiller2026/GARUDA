@@ -106,7 +106,7 @@ Create a Railway project from this GitHub repository and deploy from **main**. I
 | `PYROGRAM_SESSION_STRING` | Music + VC Guard | Generate a Pyrogram StringSession locally with a trusted session generator using your own Telegram account. Put the resulting string directly into Railway Variables. Never share it; it grants access to that Telegram account. |
 
 ### Pyrogram session policy for Music and VC Guard
-
+- To get shruthi api - Use https://dash.shrutibots.in/
 - Use **Pyrogram StringSession only** for the user-client login.
 - Do not create, upload, or depend on a `.session` file.
 - Do not use YouTube cookies or browser-cookie exports. A cookies file is not part of the default design.
