@@ -16,6 +16,11 @@ class Settings(BaseSettings):
     shruthi_api_url: str = "https://api01.shrutibots.site"
     shruthi_api_key: str | None = None
     music_download_dir: str = "/data/music"
+    # Official API credentials for SM Feed; secrets are supplied via Railway Variables.
+    smfeed_youtube_api_key: str | None = None
+    smfeed_instagram_access_token: str | None = None
+    smfeed_facebook_page_access_token: str | None = None
+    meta_graph_api_version: str = "v27.0"
     # Optional OpenAI-compatible multilingual chatbot provider.
     chatbot_api_url: str | None = None
     chatbot_api_key: str | None = None
