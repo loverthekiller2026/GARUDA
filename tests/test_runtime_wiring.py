@@ -47,7 +47,7 @@ def test_database_initializes_all_plugin_tables(tmp_path):
             names = {row[0] for row in await cursor.fetchall()}
 
         expected = {
-            "groups", "user_warnings", "global_bans", "fraud_events",
+            "groups", "user_warnings", "global_bans", "global_ban_applied", "fraud_events",
             "news_feeds", "chatbot_messages", "member_activity",
             "help_tickets", "help_ticket_messages", "smart_polls",
             "smart_poll_results", "blocked_words", "game_sessions",
