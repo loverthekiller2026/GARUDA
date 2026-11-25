@@ -16,9 +16,10 @@ def build_start_keyboard() -> InlineKeyboardMarkup:
             InlineKeyboardButton(text="🗞 News", callback_data="start:news"),
         ],
         [
+            InlineKeyboardButton(text="🎮 Games", callback_data="start:games"),
             InlineKeyboardButton(text="📚 Help", callback_data="start:help"),
-            InlineKeyboardButton(text="ℹ️ About", callback_data="start:about"),
         ],
+        [InlineKeyboardButton(text="ℹ️ About GARUDA", callback_data="start:about")],
     ])
 
 
