@@ -124,11 +124,10 @@ async def member_update(update: ChatMemberUpdated) -> None:
     new_member = _is_member(update.new_chat_member)
     user = update.new_chat_member.user
     if user.is_bot:
-        return
-
+        return UNHANDLED
     if not old_member and new_member:
         if await _get(update.chat.id, "welcome_enabled", "false") != "true":
-            return
+            return UNHANDLED
         template = await _get(
             update.chat.id,
             "welcome_text",
@@ -136,15 +135,14 @@ async def member_update(update: ChatMemberUpdated) -> None:
         )
     elif old_member and not new_member:
         if await _get(update.chat.id, "goodbye_enabled", "false") != "true":
-            return
+            return UNHANDLED
         template = await _get(
             update.chat.id,
             "goodbye_text",
             "👋 {first_name} left <b>{chat_title}</b>.",
         )
     else:
-        return
-
+        return UNHANDLED
     username = f"@{user.username}" if user.username else "No username"
     text = render_template(
         template,
