@@ -230,7 +230,10 @@ async def game_start(callback: CallbackQuery) -> None:
     if not game or game[0] != game_id:
         await callback.answer("Game not found.", show_alert=True)
         return
-    _, state, _ = game
+    _, state, status = game
+    if status != "waiting":
+        await callback.answer("This game has already started or finished.", show_alert=True)
+        return
     if callback.from_user.id not in ([x for x in state["players"] if x] if kind == "chess" else [p["id"] for p in state["players"]]):
         await callback.answer("Only a player can start this game.", show_alert=True)
         return
