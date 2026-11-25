@@ -94,7 +94,7 @@ async def main() -> None:
     management_handlers.database_path = settings.database_path
     global_bans_handlers.database_path = settings.database_path
     games_handlers.database_path = settings.database_path
-    sm_feed_service = SMFeedService(bot, settings.database_path)
+    sm_feed_service = SMFeedService(bot, settings.database_path, settings)
     sm_feed_handlers.sm_feed_service = sm_feed_service
 
     async def on_startup() -> None:
