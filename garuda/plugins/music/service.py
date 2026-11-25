@@ -28,7 +28,7 @@ class MusicService:
         self.client: Client | None = None
         self.calls: PyTgCalls | None = None
         self.queues: dict[int, list[dict]] = {}
-        self.playing: set[int] = set()
+        self.playing: set[int] = set()\n        self.generations: dict[int, int] = {}
         self.locks: dict[int, asyncio.Lock] = {}
         self.download_dir = Path(settings.music_download_dir)
         self.api_url = settings.shruthi_api_url.rstrip("/")
@@ -227,14 +227,24 @@ class MusicService:
     async def skip(self, chat_id: int) -> None:
         if not self.calls:
             raise RuntimeError("Music assistant is not running.")
-        await self.calls.leave_call(chat_id)
         queue = self.queues.get(chat_id) or []
-        if queue:
-            queue.pop(0)
+        if not queue:
+            raise RuntimeError("Queue is empty.")
+        self.generations[chat_id] = self.generations.get(chat_id, 0) + 1
+        queue.pop(0)
         self.playing.discard(chat_id)
-        await self.play_next(chat_id)
+        if queue:
+            # Replace the current stream directly, as ShizuMusic does.
+            await self.play_next(chat_id)
+        else:
+            try:
+                await self.calls.leave_call(chat_id)
+            except NoActiveGroupCall:
+                pass
+            self.queues.pop(chat_id, None)
 
     async def stop_chat(self, chat_id: int) -> None:
+        self.generations[chat_id] = self.generations.get(chat_id, 0) + 1
         if self.calls:
             try:
                 await self.calls.leave_call(chat_id)
