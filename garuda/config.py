@@ -8,8 +8,15 @@ class Settings(BaseSettings):
     bot_owner_id: int | None = None
     database_path: str = "/data/garuda.sqlite3"
     log_level: str = "INFO"
+    # Music plugin: Pyrogram StringSession authentication only.
+    pyrogram_api_id: int | None = None
+    pyrogram_api_hash: str | None = None
+    pyrogram_session_string: str | None = None
 
     @property
     def database_file(self) -> Path:
         return Path(self.database_path)
 
+    @property
+    def music_user_client_configured(self) -> bool:
+        return bool(self.pyrogram_api_id and self.pyrogram_api_hash and self.pyrogram_session_string)
