@@ -91,8 +91,11 @@ class SMFeedService:
         latest = await self.fetch_latest(platform, source_id)
         if not latest: raise ValueError("ഈ source-ൽ posts കണ്ടെത്തിയില്ല.")
         async with aiosqlite.connect(self.database_path) as db:
-            await db.execute("""INSERT INTO sm_feed_sources(chat_id,platform,source_id,last_item_id,enabled) VALUES(?,?,?,?,1)
-                ON CONFLICT(chat_id,platform,source_id) DO UPDATE SET enabled=1""",(chat_id,platform,source_id,latest[0]["id"]))
+            cur = await db.execute("SELECT value FROM plugin_settings WHERE chat_id=? AND plugin='sm_feed' AND setting='enabled'", (chat_id,))
+            setting = await cur.fetchone()
+            enabled = 0 if setting and setting[0] == "false" else 1
+            await db.execute("""INSERT INTO sm_feed_sources(chat_id,platform,source_id,last_item_id,enabled) VALUES(?,?,?,?,?)
+                ON CONFLICT(chat_id,platform,source_id) DO UPDATE SET enabled=excluded.enabled""",(chat_id,platform,source_id,latest[0]["id"],enabled))
             await db.commit()
 
     async def remove_source(self, chat_id, platform, source_id):
