@@ -34,7 +34,7 @@ class MusicService:
         self.download_dir = Path(settings.music_download_dir)
         self.api_url = settings.shruthi_api_url.rstrip("/")
         self.api_key = settings.shruthi_api_key
-        self._cache: dict[str, str] = {}
+        self._cache: dict[str, str] = {}\n        self._prefetch_tasks: dict[str, asyncio.Task] = {}
 
     async def start(self) -> None:
         if not self.settings.music_user_client_configured:
@@ -142,6 +142,21 @@ class MusicService:
         queue.append(song)
         if chat_id not in self.playing:
             await self.play_next(chat_id)
+        # Warm the next queued item while the current song is playing.
+        if len(queue) > 1:
+            upcoming = queue[1]
+            kind = "video" if upcoming.get("video") else "audio"
+            key = f"{kind}:{self.video_id(upcoming['url'])}"
+            task = self._prefetch_tasks.get(key)
+            if task is None or task.done():
+                async def _warm() -> None:
+                    try:
+                        await self.resolve(upcoming)
+                    except Exception as exc:
+                        log.warning("Music prefetch failed for %s: %s", key, exc)
+                    finally:
+                        self._prefetch_tasks.pop(key, None)
+                self._prefetch_tasks[key] = asyncio.create_task(_warm())
         return len(queue)
 
     async def _ensure_voice_chat(self, chat_id: int) -> None:
