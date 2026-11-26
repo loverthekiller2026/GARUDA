@@ -13,7 +13,22 @@ from typing import Any
 
 import aiohttp
 import aiofiles
+import pyrogram.errors as pyrogram_errors
 from pyrogram import Client
+
+# PyTgCalls currently imports the Pyrofork-style RPC exception names.
+# The official Pyrogram 2.x package exposes different capitalization (or
+# only the parent RPC category), so provide compatible aliases before
+# importing PyTgCalls. This keeps the runtime importable with either client.
+if not hasattr(pyrogram_errors, "GroupcallForbidden"):
+    pyrogram_errors.GroupcallForbidden = getattr(
+        pyrogram_errors, "GroupCallForbidden", pyrogram_errors.Forbidden
+    )
+if not hasattr(pyrogram_errors, "GroupcallInvalid"):
+    pyrogram_errors.GroupcallInvalid = getattr(
+        pyrogram_errors, "GroupCallInvalid", pyrogram_errors.BadRequest
+    )
+
 from pyrogram.raw.functions.phone import CreateGroupCall
 from pytgcalls import PyTgCalls, filters
 from pytgcalls.exceptions import NoActiveGroupCall
