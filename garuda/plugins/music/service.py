@@ -124,45 +124,85 @@ class MusicService:
         if not self.api_key:
             raise RuntimeError("SHRUTHI_API_KEY is not configured.")
         vid = self.video_id(url)
-        if not vid or len(vid) < 3:
-            raise ValueError("Invalid YouTube video ID.")
         extension = "mp3" if kind == "audio" else "mp4"
         final_path = self.download_dir / f"{vid}.{extension}"
-        cached = self._cache.get(f"{kind}:{vid}")
+        cache_key = f"{kind}:{vid}"
+        cached = self._cache.get(cache_key)
         if cached and Path(cached).is_file() and Path(cached).stat().st_size:
             return cached
         if final_path.is_file() and final_path.stat().st_size:
-            self._cache[f"{kind}:{vid}"] = str(final_path)
+            self._cache[cache_key] = str(final_path)
             return str(final_path)
 
+        # ShruthiBots has officially announced these interchangeable API hosts.
+        # Try the configured host first, then the published alternatives.
+        api_hosts = [
+            self.api_url,
+            "https://api.shrutibots.in",
+            "https://shrutibots.site",
+            "https://api01.shrutibots.site",
+        ]
+        hosts = list(dict.fromkeys(host.rstrip("/") for host in api_hosts if host))
         temp_path = final_path.with_name(
             f"{final_path.name}.{os.getpid()}.{id(asyncio.current_task())}.part"
         )
-        endpoint = f"{self.api_url}/download"
         timeout = aiohttp.ClientTimeout(total=900, connect=20, sock_read=90)
-        try:
-            async with aiohttp.ClientSession(timeout=timeout) as session:
-                async with session.get(
-                    endpoint,
-                    params={"url": vid, "type": kind, "api_key": self.api_key},
-                ) as response:
-                    if response.status != 200:
-                        body = (await response.text())[:500]
-                        raise RuntimeError(f"Shruthi API HTTP {response.status}: {body}")
-                    content_type = response.headers.get("Content-Type", "").lower()
-                    if "json" in content_type:
-                        raise RuntimeError(f"Shruthi API returned JSON, not media: {(await response.text())[:300]}")
-                    async with aiofiles.open(temp_path, "wb") as output:
-                        async for chunk in response.content.iter_chunked(131072):
-                            await output.write(chunk)
-            if not temp_path.is_file() or not temp_path.stat().st_size:
-                raise RuntimeError("Shruthi API returned an empty media file.")
-            os.replace(temp_path, final_path)
-            self._cache[f"{kind}:{vid}"] = str(final_path)
-            return str(final_path)
-        except Exception:
-            temp_path.unlink(missing_ok=True)
-            raise
+        failures: list[str] = []
+
+        for index, host in enumerate(hosts):
+            endpoint = f"{host}/download"
+            try:
+                async with aiohttp.ClientSession(timeout=timeout) as session:
+                    async with session.get(
+                        endpoint,
+                        params={"url": vid, "type": kind, "api_key": self.api_key},
+                    ) as response:
+                        if response.status != 200:
+                            body = (await response.text())[:300]
+                            failures.append(f"{host}: HTTP {response.status} ({body})")
+                            # Authentication, invalid request, and quota errors will not
+                            # be repaired by switching to another hostname.
+                            if response.status in {400, 401, 403, 404, 422, 429}:
+                                raise RuntimeError(
+                                    f"Shruthi API HTTP {response.status}. Check the API key, "
+                                    f"request, or quota. Details: {body}"
+                                )
+                            continue
+
+                        content_type = response.headers.get("Content-Type", "").lower()
+                        if "json" in content_type:
+                            body = (await response.text())[:300]
+                            failures.append(f"{host}: returned JSON ({body})")
+                            continue
+
+                        async with aiofiles.open(temp_path, "wb") as output:
+                            async for chunk in response.content.iter_chunked(131072):
+                                await output.write(chunk)
+
+                if temp_path.is_file() and temp_path.stat().st_size:
+                    os.replace(temp_path, final_path)
+                    self._cache[cache_key] = str(final_path)
+                    log.info("Music download succeeded using Shruthi API host %s", host)
+                    return str(final_path)
+
+                failures.append(f"{host}: returned an empty media file")
+            except RuntimeError:
+                temp_path.unlink(missing_ok=True)
+                raise
+            except (aiohttp.ClientError, asyncio.TimeoutError, OSError) as exc:
+                failures.append(f"{host}: {type(exc).__name__}: {str(exc)[:160]}")
+            finally:
+                temp_path.unlink(missing_ok=True)
+
+            if index < len(hosts) - 1:
+                await asyncio.sleep(min(1.5 * (index + 1), 4.0))
+
+        detail = " | ".join(failures[-4:])
+        raise RuntimeError(
+            "Shruthi download failed on all published API hosts. "
+            "The download provider may be temporarily unavailable. "
+            f"Please try again later. Details: {detail[:700]}"
+        )
 
     async def resolve(self, song: dict) -> str:
         return await self._download(song["url"], "video" if song.get("video") else "audio")
