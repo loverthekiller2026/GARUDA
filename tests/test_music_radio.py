@@ -449,11 +449,51 @@ def test_gplay_conversion_uses_480p_then_360p_when_needed():
             with patch("asyncio.create_subprocess_exec", fake_exec):
                 result = await service._make_silent_group_video(str(source))
 
-            assert result.endswith("source.silent-480p.mp4")
+            assert result.endswith("source.silent.mp4")
             assert len(calls) == 2
-            assert "scale=854:480:force_original_aspect_ratio=decrease" in calls[0]
-            assert "scale=640:360:force_original_aspect_ratio=decrease" in calls[1]
+            assert "scale=854:480:force_original_aspect_ratio=decrease:force_divisible_by=2" in calls[0]
+            assert "scale=640:360:force_original_aspect_ratio=decrease:force_divisible_by=2" in calls[1]
             assert "-an" in calls[0] and "-an" in calls[1]
             assert Path(result).read_bytes() == b"small-video"
+
+    asyncio.run(run())
+
+
+def test_gplay_conversion_falls_back_to_360p_after_ffmpeg_error():
+    import asyncio
+    import tempfile
+    from pathlib import Path
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    async def run():
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory, "source.mp4")
+            source.write_bytes(b"source")
+            calls = []
+
+            class FakeProcess:
+                def __init__(self, output, succeeds):
+                    self.output = output
+                    self.succeeds = succeeds
+                    self.returncode = 0 if succeeds else 1
+
+                async def communicate(self):
+                    if self.succeeds:
+                        Path(self.output).write_bytes(b"360p-video")
+                    return b"", b"" if self.succeeds else b"libx264 encoder error"
+
+            async def fake_exec(*args, **kwargs):
+                calls.append(args)
+                return FakeProcess(args[-1], len(calls) == 2)
+
+            service = MusicService(SimpleNamespace(music_download_dir=directory))
+            with patch("asyncio.create_subprocess_exec", fake_exec):
+                result = await service._make_silent_group_video(str(source))
+
+            assert len(calls) == 2
+            assert "scale=854:480:force_original_aspect_ratio=decrease:force_divisible_by=2" in calls[0]
+            assert "scale=640:360:force_original_aspect_ratio=decrease:force_divisible_by=2" in calls[1]
+            assert Path(result).read_bytes() == b"360p-video"
 
     asyncio.run(run())
