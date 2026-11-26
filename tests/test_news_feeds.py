@@ -73,7 +73,7 @@ def test_feed_dns_resolver_rejects_private_resolution():
 def test_parse_feed_recovers_from_invalid_utf8_character_bytes():
     xml = (
         b"<rss><channel><title>Kerala News</title><item>"
-        b"<title>Headline with broken byte: \\xe2</title>"
+        b"<title>Headline with broken byte: \xe2</title>"
         b"<link>https://example.com/story</link><guid>item-1</guid>"
         b"</item></channel></rss>"
     )
