@@ -351,45 +351,53 @@ class MusicService:
     MAX_GROUP_VIDEO_BYTES = 49 * 1024 * 1024
 
     async def _make_silent_group_video(self, media_path: str) -> str:
-        """Create a muted, Telegram-friendly MP4 while preserving the source for VC audio."""
+        """Create a muted MP4 at 480p, falling back to 360p for Bot API uploads."""
         source = Path(media_path)
         output = source.with_name(f"{source.stem}.silent.mp4")
-        if output.is_file() and output.stat().st_size:
+        if output.is_file() and 0 < output.stat().st_size <= self.MAX_GROUP_VIDEO_BYTES:
             return str(output)
 
-        process = await asyncio.create_subprocess_exec(
-            "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-            "-i", str(source),
-            "-map", "0:v:0", "-an",
-            "-vf", "scale='min(1280,iw)':-2",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "27",
-            "-pix_fmt", "yuv420p", "-movflags", "+faststart",
-            str(output),
-            stdout=asyncio.subprocess.DEVNULL,
-            stderr=asyncio.subprocess.PIPE,
-        )
-        try:
-            _, stderr = await asyncio.wait_for(process.communicate(), timeout=900)
-        except asyncio.TimeoutError:
-            process.kill()
-            await process.communicate()
+        last_error = ""
+        for height, width in ((480, 854), (360, 640)):
             output.unlink(missing_ok=True)
-            raise RuntimeError("Muted video conversion timed out (15 minutes).")
-
-        if process.returncode != 0 or not output.is_file() or not output.stat().st_size:
-            output.unlink(missing_ok=True)
-            detail = (stderr or b"").decode("utf-8", "replace")[-500:]
-            raise RuntimeError(f"Muted video conversion failed: {detail}")
-
-        size = output.stat().st_size
-        if size > self.MAX_GROUP_VIDEO_BYTES:
-            output.unlink(missing_ok=True)
-            raise RuntimeError(
-                "Muted video is still larger than Telegram Bot API's 50 MB upload limit. "
-                "Try a shorter/lower-resolution video."
+            process = await asyncio.create_subprocess_exec(
+                "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+                "-i", str(source),
+                "-map", "0:v:0", "-an",
+                "-vf", f"scale={width}:{height}:force_original_aspect_ratio=decrease",
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "28",
+                "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+                str(output),
+                stdout=asyncio.subprocess.DEVNULL,
+                stderr=asyncio.subprocess.PIPE,
             )
-        log.info("Created silent group video: %s (%.1f MiB)", output, size / (1024 * 1024))
-        return str(output)
+            try:
+                _, stderr = await asyncio.wait_for(process.communicate(), timeout=900)
+            except asyncio.TimeoutError:
+                process.kill()
+                await process.communicate()
+                output.unlink(missing_ok=True)
+                raise RuntimeError("Muted video conversion timed out (15 minutes).")
+
+            if process.returncode != 0 or not output.is_file() or not output.stat().st_size:
+                output.unlink(missing_ok=True)
+                detail = (stderr or b"").decode("utf-8", "replace")[-500:]
+                raise RuntimeError(f"Muted video conversion failed: {detail}")
+
+            size = output.stat().st_size
+            if size <= self.MAX_GROUP_VIDEO_BYTES:
+                log.info(
+                    "Created silent %sp group video: %s (%.1f MiB)",
+                    height, output, size / (1024 * 1024),
+                )
+                return str(output)
+            last_error = f"{height}p output is {size / (1024 * 1024):.1f} MiB"
+
+        output.unlink(missing_ok=True)
+        raise RuntimeError(
+            "Muted video remains above Telegram Bot API's 50 MB upload limit after "
+            f"480p and 360p conversion ({last_error})."
+        )
 
     async def _send_group_video(self, chat_id: int, media_path: str, song: dict) -> None:
         """Send a silent native Telegram video reply from GARUDA Bot (not the userbot)."""
