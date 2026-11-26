@@ -15,7 +15,6 @@ from typing import Any
 import aiohttp
 import aiofiles
 from pyrogram import Client
-from aiogram.types import FSInputFile
 
 from pyrogram.raw.functions.phone import CreateGroupCall
 from pytgcalls import PyTgCalls, filters
@@ -348,6 +347,28 @@ class MusicService:
             video_flags=MediaStream.Flags.IGNORE,
         )
 
+    MAX_GROUP_VIDEO_BYTES = 300 * 1024 * 1024
+
+    async def _send_group_video(self, chat_id: int, media_path: str, song: dict) -> None:
+        """Upload /gplay videos through the assistant MTProto client (up to 300 MiB)."""
+        if not self.client:
+            raise RuntimeError("Music assistant is not configured for /gplay uploads.")
+        file_size = Path(media_path).stat().st_size
+        if file_size > self.MAX_GROUP_VIDEO_BYTES:
+            raise RuntimeError(
+                "ഈ വീഡിയോ 300 MB-ൽ കൂടുതലാണ്; GARUDA /gplay upload പരിധി 300 MB ആണ്."
+            )
+        # The hosted Bot API is limited to 50 MB. Pyrogram uses the assistant's
+        # MTProto session, allowing larger uploads. The post appears from that account.
+        await self.client.send_video(
+            chat_id=chat_id,
+            video=media_path,
+            caption=f"🎞️ {str(song.get('title', 'GARUDA Video'))[:900]}",
+            parse_mode=None,
+            supports_streaming=True,
+            reply_to_message_id=song.get("reply_to_message_id"),
+        )
+
     async def play_next(self, chat_id: int) -> None:
         lock = self.locks.setdefault(chat_id, asyncio.Lock())
         async with lock:
@@ -368,21 +389,7 @@ class MusicService:
                     self.playing.discard(chat_id)
                     return
                 if song.get("group_video") and not song.get("_group_video_sent"):
-                    if self.bot is None:
-                        raise RuntimeError("Telegram Bot API is unavailable for /gplay.")
-                    file_size = Path(media_path).stat().st_size
-                    # Telegram's hosted Bot API sendVideo upload limit is 50 MB.
-                    if file_size > 50 * 1024 * 1024:
-                        raise RuntimeError(
-                            "ഈ വീഡിയോ 50 MB-ൽ കൂടുതലാണ്; Telegram Bot API വഴി group-ൽ അയയ്ക്കാൻ കഴിയില്ല."
-                        )
-                    await self.bot.send_video(
-                        chat_id=chat_id,
-                        video=FSInputFile(media_path),
-                        caption=f"🎞️ <b>{html.escape(str(song.get('title', 'GARUDA Video'))[:900])}</b>",
-                        supports_streaming=True,
-                        reply_to_message_id=song.get("reply_to_message_id"),
-                    )
+                    await self._send_group_video(chat_id, media_path, song)
                     song["_group_video_sent"] = True
 
                 stream = self._build_stream(media_path, song)

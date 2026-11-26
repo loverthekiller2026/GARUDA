@@ -334,3 +334,35 @@ def test_ytdlp_format_selectors_allow_available_audio_and_video_formats():
     assert seen[1]["format"] == "best[ext=mp4]/bestvideo*+bestaudio/best[ext=mp4]"
     assert seen[0]["js_runtimes"] == {"deno": {}}
     assert seen[1]["js_runtimes"] == {"deno": {}}
+
+
+def test_gplay_upload_uses_pyrogram_and_enforces_300_mib_limit():
+    import asyncio
+    import tempfile
+    from pathlib import Path
+    from types import SimpleNamespace
+    import pytest
+
+    async def run():
+        with tempfile.TemporaryDirectory() as directory:
+            media = Path(directory, "clip.mp4")
+            media.write_bytes(b"video")
+            sent = {}
+
+            async def send_video(**kwargs):
+                sent.update(kwargs)
+
+            client = SimpleNamespace(send_video=send_video)
+            service = MusicService(SimpleNamespace(music_download_dir=directory))
+            service.client = client
+            await service._send_group_video(-1001, str(media), {"title": "Test"})
+            assert sent["chat_id"] == -1001
+            assert sent["video"] == str(media)
+            assert sent["parse_mode"] is None
+            assert sent["supports_streaming"] is True
+
+            media.write_bytes(b"x" * (service.MAX_GROUP_VIDEO_BYTES + 1))
+            with pytest.raises(RuntimeError, match="300 MB"):
+                await service._send_group_video(-1001, str(media), {"title": "Too large"})
+
+    asyncio.run(run())
