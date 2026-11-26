@@ -401,7 +401,7 @@ def test_gplay_silent_video_conversion_removes_audio_with_ffmpeg():
             with patch("asyncio.create_subprocess_exec", fake_exec):
                 output = await service._make_silent_group_video(str(source))
 
-            assert Path(output).name == "source.silent.mp4"
+            assert Path(output).name == "source.silent-480p.mp4"
             args = captured["args"]
             assert "-an" in args
             assert "0:v:0" in args
@@ -449,7 +449,7 @@ def test_gplay_conversion_uses_480p_then_360p_when_needed():
             with patch("asyncio.create_subprocess_exec", fake_exec):
                 result = await service._make_silent_group_video(str(source))
 
-            assert result.endswith("source.silent.mp4")
+            assert result.endswith("source.silent-480p.mp4")
             assert len(calls) == 2
             assert "scale=854:480:force_original_aspect_ratio=decrease" in calls[0]
             assert "scale=640:360:force_original_aspect_ratio=decrease" in calls[1]
