@@ -22,8 +22,6 @@ from pytgcalls.exceptions import NoActiveGroupCall
 from pytgcalls.types import AudioQuality, MediaStream, StreamEnded, VideoQuality
 
 from py_yt import VideosSearch
-from aiogram.exceptions import TelegramBadRequest
-from aiogram.types import FSInputFile
 
 log = logging.getLogger(__name__)
 
@@ -35,7 +33,6 @@ class MusicService:
         self.settings = settings
         self.client: Client | None = None
         self.calls: PyTgCalls | None = None
-        self.bot: Any | None = None
         self.queues: dict[int, list[dict]] = {}
         self.playing: set[int] = set()
         self.generations: dict[int, int] = {}
@@ -288,9 +285,8 @@ class MusicService:
         ) from None
 
     async def resolve(self, song: dict) -> str:
-        # /vplay needs an MP4 for the VC video stream; /gplay needs the same
-        # MP4 for the group message while sending audio-only to the VC.
-        media_kind = "video" if song.get("video") or song.get("group_video") else "audio"
+        # /gplay streams the downloaded MP4 (audio + video) directly to the VC.
+        media_kind = "video" if song.get("group_video") else "audio"
         return await self._download(song["url"], media_kind)
 
     async def enqueue(self, chat_id: int, song: dict) -> int:
@@ -303,7 +299,7 @@ class MusicService:
         # Warm the next queued item while the current song is playing.
         if len(queue) > 1:
             upcoming = queue[1]
-            kind = "video" if upcoming.get("video") or upcoming.get("group_video") else "audio"
+            kind = "video" if upcoming.get("group_video") else "audio"
             key = f"{kind}:{self.video_id(upcoming['url'])}"
             task = self._prefetch_tasks.get(key)
             if task is None or task.done():
@@ -336,136 +332,18 @@ class MusicService:
 
     @staticmethod
     def _build_stream(media_path: str, song: dict) -> MediaStream:
-        """Build the VC stream: only /vplay includes video; /gplay is audio-only."""
-        if song.get("video"):
+        """Build one synchronized VC stream; /gplay carries audio and 480p video."""
+        if song.get("group_video"):
             return MediaStream(
                 media_path,
                 audio_parameters=AudioQuality.HIGH,
-                video_parameters=VideoQuality.HD_720p,
+                video_parameters=VideoQuality.SD_480p,
             )
         return MediaStream(
             media_path,
             audio_parameters=AudioQuality.HIGH,
             video_flags=MediaStream.Flags.IGNORE,
         )
-
-    MAX_GROUP_VIDEO_BYTES = 49 * 1024 * 1024
-
-    async def _make_silent_group_video(self, media_path: str) -> str:
-        """Create a muted MP4 at 480p, falling back to 360p and a compatible encoder."""
-        source = Path(media_path)
-        failures: list[str] = []
-
-        # Reuse only a complete output for one of the requested resolutions.
-        for height in (480, 360):
-            cached = source.with_name(f"{source.stem}.silent-{height}p.mp4")
-            if cached.is_file() and 0 < cached.stat().st_size <= self.MAX_GROUP_VIDEO_BYTES:
-                return str(cached)
-
-        for height, width in ((480, 854), (360, 640)):
-            output = source.with_name(f"{source.stem}.silent-{height}p.mp4")
-            output.unlink(missing_ok=True)
-            # Some FFmpeg builds or source streams fail in libx264. Try the
-            # broadly available MPEG-4 Part 2 encoder before dropping resolution.
-            encoders = (
-                ("libx264", ["-preset", "veryfast", "-crf", "28"]),
-                ("mpeg4", ["-q:v", "5"]),
-            )
-            encoded = False
-            for encoder, encoder_args in encoders:
-                process = await asyncio.create_subprocess_exec(
-                    "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-                    "-filter_threads", "1", "-i", str(source),
-                    "-map", "0:v:0", "-an",
-                    "-vf",
-                    f"scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2",
-                    "-c:v", encoder, *encoder_args,
-                    "-pix_fmt", "yuv420p", "-threads:v", "1",
-                    "-movflags", "+faststart", str(output),
-                    stdout=asyncio.subprocess.DEVNULL,
-                    stderr=asyncio.subprocess.PIPE,
-                )
-                try:
-                    _, stderr = await asyncio.wait_for(process.communicate(), timeout=900)
-                except asyncio.TimeoutError:
-                    process.kill()
-                    await process.communicate()
-                    output.unlink(missing_ok=True)
-                    failures.append(f"{height}p {encoder} conversion timed out")
-                    continue
-
-                if process.returncode == 0 and output.is_file() and output.stat().st_size:
-                    encoded = True
-                    break
-
-                output.unlink(missing_ok=True)
-                detail = (stderr or b"").decode("utf-8", "replace")[-900:]
-                failures.append(
-                    f"{height}p {encoder} failed: {detail or 'no FFmpeg diagnostics'}"
-                )
-                log.warning("%s; trying fallback encoder/resolution", failures[-1])
-
-            if not encoded:
-                continue
-
-            size = output.stat().st_size
-            if size <= self.MAX_GROUP_VIDEO_BYTES:
-                log.info(
-                    "Created silent %sp group video: %s (%.1f MiB)",
-                    height, output, size / (1024 * 1024),
-                )
-                return str(output)
-
-            failures.append(
-                f"{height}p output exceeded 49 MiB ({size / (1024 * 1024):.1f} MiB)"
-            )
-            log.warning("%s; trying lower resolution", failures[-1])
-            output.unlink(missing_ok=True)
-
-        raise RuntimeError(
-            "Muted video conversion failed at 480p and 360p. "
-            + " | ".join(failures[-4:])
-        )
-
-    async def _send_group_video(self, chat_id: int, media_path: str, song: dict) -> None:
-        """Send the compressed, audio-free MP4 to the group as a native video."""
-        if not self.bot:
-            raise RuntimeError("Telegram bot client is not available for group video upload.")
-
-        silent_path = await self._make_silent_group_video(media_path)
-        size = Path(silent_path).stat().st_size
-        if size <= 0 or size > self.MAX_GROUP_VIDEO_BYTES:
-            raise RuntimeError("Compressed group video is outside the Telegram Bot API upload limit.")
-
-        send_kwargs = {
-            "chat_id": chat_id,
-            "video": FSInputFile(silent_path),
-            "caption": f"🎞️ {html.escape(str(song.get('title') or 'GARUDA'))}",
-            "supports_streaming": True,
-        }
-        reply_to_message_id = song.get("reply_to_message_id")
-        if reply_to_message_id is not None:
-            try:
-                await self.bot.send_video(
-                    **send_kwargs,
-                    reply_to_message_id=reply_to_message_id,
-                )
-            except TelegramBadRequest as exc:
-                # The command may have been deleted while the song was downloading
-                # or waiting in the queue. A missing reply target must not block
-                # playback; retry the same upload as a normal group message.
-                if "message to be replied not found" not in str(exc).lower():
-                    raise
-                log.warning(
-                    "Original /gplay command %s is no longer available in %s; "
-                    "sending the video without a reply",
-                    reply_to_message_id,
-                    chat_id,
-                )
-                await self.bot.send_video(**send_kwargs)
-        else:
-            await self.bot.send_video(**send_kwargs)
-        log.info("Sent silent group video for %s (%s)", song.get("title"), silent_path)
 
     async def play_next(self, chat_id: int) -> None:
         lock = self.locks.setdefault(chat_id, asyncio.Lock())
@@ -486,10 +364,6 @@ class MusicService:
                 if self.generations.get(chat_id, 0) != generation or not queue or queue[0] is not song:
                     self.playing.discard(chat_id)
                     return
-                if song.get("group_video") and not song.get("_group_video_sent"):
-                    await self._send_group_video(chat_id, media_path, song)
-                    song["_group_video_sent"] = True
-
                 stream = self._build_stream(media_path, song)
                 try:
                     await self.calls.play(chat_id, stream)
