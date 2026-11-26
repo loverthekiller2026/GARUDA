@@ -13,3 +13,4 @@ aiofiles>=24.1,<26.0
 
 # Chess rules and legal move validation
 python-chess>=1.999,<2.0
+yt-dlp[default]>=2025.11.12,<2027.0.0

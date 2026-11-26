@@ -122,89 +122,134 @@ class MusicService:
             "video": False,
         }
 
+    def _download_with_ytdlp(self, url: str, kind: str, video_id: str) -> str:
+        """Download directly with yt-dlp when the Shruthi API is unavailable."""
+        import yt_dlp
+
+        self.download_dir.mkdir(parents=True, exist_ok=True)
+        options: dict[str, Any] = {
+            "outtmpl": str(self.download_dir / f"{video_id}.%(ext)s"),
+            "noplaylist": True,
+            "quiet": True,
+            "no_warnings": True,
+            "overwrites": True,
+            "retries": 2,
+            "fragment_retries": 2,
+            "socket_timeout": 30,
+        }
+        if kind == "video":
+            # /gplay and /vplay need a Telegram-compatible MP4 container.
+            options.update({
+                "format": "best[ext=mp4]/bestvideo[ext=mp4]+bestaudio[ext=m4a]/best",
+                "merge_output_format": "mp4",
+            })
+        else:
+            options["format"] = "bestaudio[ext=m4a]/bestaudio"
+
+        with yt_dlp.YoutubeDL(options) as downloader:
+            downloader.download([url])
+
+        allowed = {".mp4"} if kind == "video" else {".m4a", ".mp3", ".opus", ".webm", ".ogg"}
+        candidates = [
+            path for path in self.download_dir.glob(f"{video_id}.*")
+            if path.is_file() and path.suffix.lower() in allowed and path.stat().st_size > 0
+        ]
+        if not candidates:
+            raise RuntimeError("yt-dlp completed but did not produce a usable media file.")
+        result = max(candidates, key=lambda path: path.stat().st_mtime)
+        return str(result)
+
     async def _download(self, url: str, kind: str) -> str:
-        if not self.api_key:
-            raise RuntimeError("SHRUTHI_API_KEY is not configured.")
         vid = self.video_id(url)
-        extension = "mp3" if kind == "audio" else "mp4"
-        final_path = self.download_dir / f"{vid}.{extension}"
         cache_key = f"{kind}:{vid}"
         cached = self._cache.get(cache_key)
         if cached and Path(cached).is_file() and Path(cached).stat().st_size:
             return cached
+
+        extension = "mp3" if kind == "audio" else "mp4"
+        final_path = self.download_dir / f"{vid}.{extension}"
         if final_path.is_file() and final_path.stat().st_size:
             self._cache[cache_key] = str(final_path)
             return str(final_path)
 
-        # ShruthiBots has officially announced these interchangeable API hosts.
-        # Try the configured host first, then the published alternatives.
-        api_hosts = [
-            self.api_url,
-            "https://api.shrutibots.in",
-            "https://shrutibots.site",
-            "https://api01.shrutibots.site",
-        ]
-        hosts = list(dict.fromkeys(host.rstrip("/") for host in api_hosts if host))
-        temp_path = final_path.with_name(
-            f"{final_path.name}.{os.getpid()}.{id(asyncio.current_task())}.part"
-        )
-        timeout = aiohttp.ClientTimeout(total=900, connect=20, sock_read=90)
         failures: list[str] = []
+        if self.api_key:
+            # Try the configured Shruthi host and its published alternatives first.
+            api_hosts = [
+                self.api_url,
+                "https://api.shrutibots.in",
+                "https://shrutibots.site",
+                "https://api01.shrutibots.site",
+            ]
+            hosts = list(dict.fromkeys(host.rstrip("/") for host in api_hosts if host))
+            temp_path = final_path.with_name(
+                f"{final_path.name}.{os.getpid()}.{id(asyncio.current_task())}.part"
+            )
+            timeout = aiohttp.ClientTimeout(total=900, connect=20, sock_read=90)
 
-        for index, host in enumerate(hosts):
-            endpoint = f"{host}/download"
-            try:
-                async with aiohttp.ClientSession(timeout=timeout) as session:
-                    async with session.get(
-                        endpoint,
-                        params={"url": vid, "type": kind, "api_key": self.api_key},
-                    ) as response:
-                        if response.status != 200:
-                            body = (await response.text())[:300]
-                            failures.append(f"{host}: HTTP {response.status} ({body})")
-                            # Authentication, invalid request, and quota errors will not
-                            # be repaired by switching to another hostname.
-                            if response.status in {400, 401, 403, 404, 422, 429}:
-                                raise RuntimeError(
-                                    f"Shruthi API HTTP {response.status}. Check the API key, "
-                                    f"request, or quota. Details: {body}"
-                                )
-                            continue
+            for index, host in enumerate(hosts):
+                endpoint = f"{host}/download"
+                try:
+                    async with aiohttp.ClientSession(timeout=timeout) as session:
+                        async with session.get(
+                            endpoint,
+                            params={"url": vid, "type": kind, "api_key": self.api_key},
+                        ) as response:
+                            if response.status != 200:
+                                body = (await response.text())[:300]
+                                failures.append(f"{host}: HTTP {response.status} ({body})")
+                                if response.status in {400, 401, 403, 404, 422, 429}:
+                                    log.warning(
+                                        "Shruthi API returned HTTP %s; trying direct downloader fallback",
+                                        response.status,
+                                    )
+                                    break
+                                continue
 
-                        content_type = response.headers.get("Content-Type", "").lower()
-                        if "json" in content_type:
-                            body = (await response.text())[:300]
-                            failures.append(f"{host}: returned JSON ({body})")
-                            continue
+                            content_type = response.headers.get("Content-Type", "").lower()
+                            if "json" in content_type:
+                                body = (await response.text())[:300]
+                                failures.append(f"{host}: returned JSON ({body})")
+                                continue
 
-                        async with aiofiles.open(temp_path, "wb") as output:
-                            async for chunk in response.content.iter_chunked(131072):
-                                await output.write(chunk)
+                            async with aiofiles.open(temp_path, "wb") as output:
+                                async for chunk in response.content.iter_chunked(131072):
+                                    await output.write(chunk)
 
-                if temp_path.is_file() and temp_path.stat().st_size:
-                    os.replace(temp_path, final_path)
-                    self._cache[cache_key] = str(final_path)
-                    log.info("Music download succeeded using Shruthi API host %s", host)
-                    return str(final_path)
+                    if temp_path.is_file() and temp_path.stat().st_size:
+                        os.replace(temp_path, final_path)
+                        self._cache[cache_key] = str(final_path)
+                        log.info("Music download succeeded using Shruthi API host %s", host)
+                        return str(final_path)
+                    failures.append(f"{host}: returned an empty media file")
+                except (aiohttp.ClientError, asyncio.TimeoutError, OSError) as exc:
+                    failures.append(f"{host}: {type(exc).__name__}: {str(exc)[:160]}")
+                finally:
+                    temp_path.unlink(missing_ok=True)
 
-                failures.append(f"{host}: returned an empty media file")
-            except RuntimeError:
-                temp_path.unlink(missing_ok=True)
-                raise
-            except (aiohttp.ClientError, asyncio.TimeoutError, OSError) as exc:
-                failures.append(f"{host}: {type(exc).__name__}: {str(exc)[:160]}")
-            finally:
-                temp_path.unlink(missing_ok=True)
+                if index < len(hosts) - 1:
+                    await asyncio.sleep(min(1.5 * (index + 1), 4.0))
+        else:
+            failures.append("SHRUTHI_API_KEY is not configured; skipping Shruthi API")
 
-            if index < len(hosts) - 1:
-                await asyncio.sleep(min(1.5 * (index + 1), 4.0))
+        # Do not make playback depend on a third-party API being online.
+        try:
+            log.warning("Shruthi download unavailable; falling back to yt-dlp for %s", vid)
+            downloaded = await asyncio.to_thread(
+                self._download_with_ytdlp, url, kind, vid
+            )
+            self._cache[cache_key] = downloaded
+            log.info("Music download succeeded using yt-dlp fallback: %s", downloaded)
+            return downloaded
+        except Exception as exc:
+            failures.append(f"yt-dlp: {type(exc).__name__}: {str(exc)[:300]}")
 
-        detail = " | ".join(failures[-4:])
+        detail = " | ".join(failures[-5:])
         raise RuntimeError(
-            "Shruthi download failed on all published API hosts. "
-            "The download provider may be temporarily unavailable. "
-            f"Please try again later. Details: {detail[:700]}"
-        )
+            "All music download methods failed. Shruthi API may be unavailable and "
+            "the direct YouTube fallback could not download this track. "
+            f"Details: {detail[:900]}"
+        ) from None
 
     async def resolve(self, song: dict) -> str:
         # /vplay needs an MP4 for the VC video stream; /gplay needs the same

@@ -145,3 +145,43 @@ def test_vplay_builds_video_voice_chat_stream():
 
     assert isinstance(stream, FakeMediaStream)
     assert created["video_parameters"] is music_service_module.VideoQuality.HD_720p
+
+
+
+def test_music_direct_fallback_uses_mp4_for_video_and_m4a_for_audio():
+    import tempfile
+    from pathlib import Path
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    settings = SimpleNamespace(
+        music_download_dir=tempfile.mkdtemp(),
+        shruthi_api_url="https://api.shrutibots.in",
+        shruthi_api_key=None,
+    )
+    service = MusicService(settings)
+
+    class FakeYoutubeDL:
+        def __init__(self, options):
+            self.options = options
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def download(self, urls):
+            extension = "mp4" if self.options.get("merge_output_format") == "mp4" else "m4a"
+            Path(settings.music_download_dir, f"dQw4w9WgXcQ.{extension}").write_bytes(b"media")
+
+    with patch("yt_dlp.YoutubeDL", FakeYoutubeDL):
+        video = service._download_with_ytdlp(
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "video", "dQw4w9WgXcQ"
+        )
+        assert Path(video).suffix == ".mp4"
+
+        audio = service._download_with_ytdlp(
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "audio", "dQw4w9WgXcQ"
+        )
+        assert Path(audio).suffix == ".m4a"
