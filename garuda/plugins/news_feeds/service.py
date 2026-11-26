@@ -77,12 +77,9 @@ def _parse_xml_payload(payload: bytes):
         # Some publishers emit a feed with a broken UTF-8 character sequence.
         # Retry after replacing undecodable bytes; valid XML structure is still
         # required, so genuinely malformed/truncated documents remain rejected.
-        declaration = re.match(
-            rb"""\\s*<\\?xml[^>]*encoding=[\\"']([^\\"']+)[\\"']""",
-            payload[:256],
-            flags=re.IGNORECASE,
-        )
-        encoding = declaration.group(1).decode("ascii", errors="ignore") if declaration else "utf-8-sig"
+        declaration_text = payload[:256].decode("ascii", errors="ignore")
+        declaration = re.search(r"encoding=[\\\"']([^\\\"']+)[\\\"']", declaration_text, flags=re.IGNORECASE)
+        encoding = declaration.group(1) if declaration else "utf-8-sig"
         try:
             decoded = payload.decode(encoding, errors="replace")
         except LookupError:
