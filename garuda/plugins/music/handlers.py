@@ -6,6 +6,7 @@ import os
 
 from aiogram import Router
 from aiogram.enums import ChatMemberStatus
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command
 from aiogram.types import FSInputFile, Message
 
@@ -20,6 +21,16 @@ def _service():
     if music_runtime.music_service is None:
         raise RuntimeError("Music service has not been initialized.")
     return music_runtime.music_service
+
+
+async def _edit_status_or_reply(status: Message, original: Message, text: str) -> None:
+    """Edit a text status; send a fresh reply if Telegram says it has no text."""
+    try:
+        await status.edit_text(text)
+    except TelegramBadRequest as exc:
+        if "there is no text in the message to edit" not in str(exc).lower():
+            raise
+        await original.reply(text)
 
 
 async def _admin_only(message: Message) -> bool:
@@ -79,7 +90,7 @@ async def play_command(message: Message) -> None:
         )
     except Exception as exc:
         log.exception("Music play request failed")
-        await status.edit_text(f"❌ Play request പരാജയപ്പെട്ടു: <code>{html.escape(str(exc)[:250])}</code>")
+        await _edit_status_or_reply(status, message, f"❌ Play request പരാജയപ്പെട്ടു: <code>{html.escape(str(exc)[:250])}</code>")
 
 
 @router.message(Command("pause"))

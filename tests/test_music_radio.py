@@ -331,4 +331,6 @@ def test_ytdlp_format_selectors_allow_available_audio_and_video_formats():
         )
 
     assert seen[0]["format"] == "bestaudio/best"
-    assert seen[1]["format"] == "best[ext=mp4]/bestvideo+bestaudio/best"
+    assert seen[1]["format"] == "best[ext=mp4]/bestvideo*+bestaudio/best[ext=mp4]"
+    assert seen[0]["js_runtimes"] == {"deno": {}}
+    assert seen[1]["js_runtimes"] == {"deno": {}}
