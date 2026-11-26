@@ -14,6 +14,7 @@ from typing import Any
 import aiohttp
 import aiofiles
 from pyrogram import Client
+from aiogram.types import FSInputFile
 
 from pyrogram.raw.functions.phone import CreateGroupCall
 from pytgcalls import PyTgCalls, filters
@@ -32,6 +33,7 @@ class MusicService:
         self.settings = settings
         self.client: Client | None = None
         self.calls: PyTgCalls | None = None
+        self.bot: Any | None = None
         self.queues: dict[int, list[dict]] = {}
         self.playing: set[int] = set()
         self.generations: dict[int, int] = {}
@@ -205,7 +207,10 @@ class MusicService:
         )
 
     async def resolve(self, song: dict) -> str:
-        return await self._download(song["url"], "video" if song.get("video") else "audio")
+        # /vplay needs an MP4 for the VC video stream; /gplay needs the same
+        # MP4 for the group message while sending audio-only to the VC.
+        media_kind = "video" if song.get("video") or song.get("group_video") else "audio"
+        return await self._download(song["url"], media_kind)
 
     async def enqueue(self, chat_id: int, song: dict) -> int:
         queue = self.queues.setdefault(chat_id, [])
@@ -267,6 +272,27 @@ class MusicService:
                 if self.generations.get(chat_id, 0) != generation or not queue or queue[0] is not song:
                     self.playing.discard(chat_id)
                     return
+                if song.get("group_video") and not song.get("_group_video_sent"):
+                    if self.bot is None:
+                        raise RuntimeError("Telegram Bot API is unavailable for /gplay.")
+                    file_size = Path(media_path).stat().st_size
+                    # Telegram's hosted Bot API sendVideo upload limit is 50 MB.
+                    if file_size > 50 * 1024 * 1024:
+                        raise RuntimeError(
+                            "ഈ വീഡിയോ 50 MB-ൽ കൂടുതലാണ്; Telegram Bot API വഴി group-ൽ അയയ്ക്കാൻ കഴിയില്ല."
+                        )
+                    await self.bot.send_video(
+                        chat_id=chat_id,
+                        video=FSInputFile(media_path),
+                        caption=f"🎞️ <b>{html.escape(str(song.get('title', 'GARUDA Video'))[:900])}</b>",
+                        supports_streaming=True,
+                        reply_to_message_id=song.get("reply_to_message_id"),
+                    )
+                    song["_group_video_sent"] = True
+
+                # /vplay sends audio + video into the Voice Chat.
+                # /gplay sends a native Telegram video message to the group,
+                # but keeps the Voice Chat stream audio-only.
                 if song.get("video"):
                     stream = MediaStream(
                         media_path,

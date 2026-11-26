@@ -40,14 +40,14 @@ async def _admin_only(message: Message) -> bool:
         return False
 
 
-@router.message(Command("play", "vplay"))
+@router.message(Command("play", "vplay", "gplay"))
 async def play_command(message: Message) -> None:
     if message.chat.type not in {"group", "supergroup"}:
         await message.answer("⚠️ Music commands group-ൽ മാത്രം ഉപയോഗിക്കാം.")
         return
     query = (message.text or "").partition(" ")[2].strip()
     if not query:
-        await message.reply("🎧 ഉപയോഗം: /play song name അല്ലെങ്കിൽ YouTube link\n🎬 Video: /vplay song name")
+        await message.reply("🎧 Audio: /play song name\n🎬 Voice Chat video: /vplay song name\n🎞️ Group video + Voice Chat audio: /gplay song name")
         return
     status = await message.reply("🔎 YouTube-ൽ തിരയുന്നു…")
     try:
@@ -55,14 +55,27 @@ async def play_command(message: Message) -> None:
         song = await service.search(query)
         command = (message.text or "").split(maxsplit=1)[0].split("@")[0].lower()
         song["video"] = command == "/vplay"
+        song["group_video"] = command == "/gplay"
         song["requester_id"] = message.from_user.id if message.from_user else None
         song["requester"] = message.from_user.full_name if message.from_user else "Group member"
+        if song["group_video"]:
+            # The service posts this native Telegram video only when the track
+            # reaches the head of the queue, not when it is merely enqueued.
+            service.bot = message.bot
+            song["reply_to_message_id"] = message.message_id
         count = await service.enqueue(message.chat.id, song)
+        playback_type = (
+            "🎞️ Group video + Voice Chat audio"
+            if song["group_video"]
+            else "🎬 Video in Voice Chat"
+            if song["video"]
+            else "🎧 Audio in Voice Chat"
+        )
         await status.edit_text(
             f"🎵 <b>{html.escape(song['title'])}</b>\n"
             f"⏱ {html.escape(str(song['duration']))}\n"
             f"📥 Queue position: {count}\n"
-            f"{'🎬 Video' if song['video'] else '🎧 Audio'}"
+            f"{playback_type}"
         )
     except Exception as exc:
         log.exception("Music play request failed")

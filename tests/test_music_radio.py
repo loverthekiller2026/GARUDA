@@ -31,10 +31,7 @@ def test_music_video_id_accepts_youtube_ids_and_urls():
 
 
 def test_music_video_id_rejects_non_youtube_and_path_payloads():
-    import asyncio
-from types import SimpleNamespace
-
-import pytest
+    import pytest
 
     for value in (
         "https://example.com/video",
@@ -58,5 +55,35 @@ def test_music_queue_rejects_more_than_twenty_tracks():
         service.queues[-1001] = [{"title": str(i)} for i in range(20)]
         with pytest.raises(ValueError):
             await service.enqueue(-1001, {"title": "21st"})
+
+    asyncio.run(run())
+
+
+
+def test_gplay_resolves_video_file_for_group_message_and_audio_stream():
+    import asyncio
+    from types import SimpleNamespace
+
+    async def run():
+        settings = SimpleNamespace(
+            music_download_dir="./data/music",
+            shruthi_api_url="https://api.shrutibots.in",
+            shruthi_api_key="test-key",
+        )
+        service = MusicService(settings)
+        requested_kinds = []
+
+        async def fake_download(url, kind):
+            requested_kinds.append(kind)
+            return "/tmp/garuda-test-video.mp4"
+
+        service._download = fake_download
+        result = await service.resolve({
+            "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "group_video": True,
+            "video": False,
+        })
+        assert result == "/tmp/garuda-test-video.mp4"
+        assert requested_kinds == ["video"]
 
     asyncio.run(run())
