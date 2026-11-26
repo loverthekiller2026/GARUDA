@@ -1,4 +1,5 @@
 import asyncio
+import xml.etree.ElementTree as ET
 
 import pytest
 
@@ -66,3 +67,23 @@ def test_feed_dns_resolver_rejects_private_resolution():
         await resolver.close()
 
     asyncio.run(run())
+
+
+
+def test_parse_feed_recovers_from_invalid_utf8_character_bytes():
+    xml = (
+        b"<rss><channel><title>Kerala News</title><item>"
+        b"<title>Headline with broken byte: \\xe2</title>"
+        b"<link>https://example.com/story</link><guid>item-1</guid>"
+        b"</item></channel></rss>"
+    )
+    name, entries = parse_feed_xml(xml)
+    assert name == "Kerala News"
+    assert entries[0]["id"] == "item-1"
+    assert "Headline with broken byte" in entries[0]["title"]
+
+
+def test_parse_feed_still_rejects_broken_xml_structure():
+    xml = b"<rss><channel><item><title>Unclosed</item></channel></rss>"
+    with pytest.raises(ET.ParseError):
+        parse_feed_xml(xml)

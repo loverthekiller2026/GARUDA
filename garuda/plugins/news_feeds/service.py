@@ -69,8 +69,32 @@ def _child_text(element, names: set[str]) -> str:
     return ""
 
 
+def _parse_xml_payload(payload: bytes):
+    """Parse RSS/Atom XML, recovering from invalid or truncated text bytes."""
+    try:
+        return ET.fromstring(payload)
+    except ET.ParseError as original_error:
+        # Some publishers emit a feed with a broken UTF-8 character sequence.
+        # Retry after replacing undecodable bytes; valid XML structure is still
+        # required, so genuinely malformed/truncated documents remain rejected.
+        declaration = re.match(
+            rb"""\\s*<\\?xml[^>]*encoding=[\\"']([^\\"']+)[\\"']""",
+            payload[:256],
+            flags=re.IGNORECASE,
+        )
+        encoding = declaration.group(1).decode("ascii", errors="ignore") if declaration else "utf-8-sig"
+        try:
+            decoded = payload.decode(encoding, errors="replace")
+        except LookupError:
+            decoded = payload.decode("utf-8-sig", errors="replace")
+        try:
+            return ET.fromstring(decoded)
+        except ET.ParseError:
+            raise original_error
+
+
 def parse_feed_xml(payload: bytes) -> tuple[str, list[dict[str, str]]]:
-    root = ET.fromstring(payload)
+    root = _parse_xml_payload(payload)
     root_name = root.tag.rsplit("}", 1)[-1].lower()
     channel = root if root_name == "feed" else next(
         (node for node in root.iter() if node.tag.rsplit("}", 1)[-1].lower() == "channel"),
@@ -259,6 +283,13 @@ class NewsFeedService:
                         (feed_name or saved_name, entries[0]["id"], chat_id, url),
                     )
                     await db.commit()
+            except ET.ParseError as exc:
+                # Isolate a broken publisher feed. The scheduler continues with
+                # other feeds and retries this URL on the next polling cycle.
+                log.warning(
+                    "Skipping malformed RSS/Atom feed %s in %s; will retry next poll: %s",
+                    url, chat_id, exc,
+                )
             except Exception:
                 log.exception("News feed poll failed for %s in %s", url, chat_id)
 
