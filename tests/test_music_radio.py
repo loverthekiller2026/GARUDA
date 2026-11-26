@@ -87,3 +87,57 @@ def test_gplay_resolves_video_file_for_group_message_and_audio_stream():
         assert requested_kinds == ["video"]
 
     asyncio.run(run())
+
+
+
+def test_gplay_builds_audio_only_voice_chat_stream():
+    import garuda.plugins.music.service as music_service_module
+
+    created = {}
+
+    class FakeMediaStream:
+        class Flags:
+            IGNORE = "ignore"
+
+        def __init__(self, path, **kwargs):
+            created["path"] = path
+            created.update(kwargs)
+
+    original = music_service_module.MediaStream
+    music_service_module.MediaStream = FakeMediaStream
+    try:
+        stream = MusicService._build_stream(
+            "/tmp/example.mp4",
+            {"video": False, "group_video": True},
+        )
+    finally:
+        music_service_module.MediaStream = original
+
+    assert isinstance(stream, FakeMediaStream)
+    assert created["path"] == "/tmp/example.mp4"
+    assert created["video_flags"] == "ignore"
+    assert "video_parameters" not in created
+
+
+def test_vplay_builds_video_voice_chat_stream():
+    import garuda.plugins.music.service as music_service_module
+
+    created = {}
+
+    class FakeMediaStream:
+        def __init__(self, path, **kwargs):
+            created["path"] = path
+            created.update(kwargs)
+
+    original = music_service_module.MediaStream
+    music_service_module.MediaStream = FakeMediaStream
+    try:
+        stream = MusicService._build_stream(
+            "/tmp/example.mp4",
+            {"video": True, "group_video": False},
+        )
+    finally:
+        music_service_module.MediaStream = original
+
+    assert isinstance(stream, FakeMediaStream)
+    assert created["video_parameters"] is music_service_module.VideoQuality.HD_720p

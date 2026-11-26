@@ -45,7 +45,7 @@ async def help_handler(message: Message) -> None:
         "🦅 <b>GARUDA GROUP QUICK MENU</b>\n"
         "━━━━━━━━━━━━━━━━━━━━\n"
         "🛡 Moderation: <code>/ban</code> <code>/mute</code> <code>/warn</code> <code>/gban</code>\n"
-        "🎵 Music: <code>/play</code> <code>/vplay</code> <code>/radio</code> <code>/queue</code>\n"
+        "🎵 Music: <code>/play</code> <code>/vplay</code> <code>/gplay</code> <code>/radio</code> <code>/queue</code>\n"
         "🧹 Safety: <code>/spamfilter status</code> <code>/antifraud status</code>\n"
         "👋 Community: <code>/welcome status</code> <code>/goodbye status</code>\n"
         "📊 Insights: <code>/groupstats</code> <code>/topmembers</code>\n"

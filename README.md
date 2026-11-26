@@ -157,7 +157,7 @@ query parameter names:
 - Audio: `GET {SHRUTHI_API_URL}/download?url={video_id}&type=audio&api_key={key}`
 - Video: `GET {SHRUTHI_API_URL}/download?url={video_id}&type=video&api_key={key}`
 - Voice playback: Pyrogram StringSession + PyTgCalls
-- Commands: `/play`, `/vplay`, `/download`, `/karaoke`, `/radio`, `/pause`, `/resume`, `/skip`, `/stop`, `/queue`
+- Commands: `/play`, `/vplay`, `/gplay`, `/download`, `/karaoke`, `/radio`, `/pause`, `/resume`, `/skip`, `/stop`, `/queue`
 
 Railway variables for this plugin:
 
@@ -175,6 +175,9 @@ also be present in the group. Keep the StringSession and API key private.
 
 ### Additional Music commands
 
+- `/play <song or YouTube URL>` — audio-only playback in the group voice chat.
+- `/vplay <song or YouTube URL>` — audio + video playback in the group voice chat.
+- `/gplay <song or YouTube URL>` — send a native Telegram video message to the group and stream that video's audio only into the voice chat. The group video is posted when its queue item starts; Telegram members use the native video player independently. Telegram cloud Bot API uploads are limited to 50 MB for this flow.
 - `/download <song or YouTube URL>` — search YouTube and send the extracted audio file to the group.
 - `/karaoke <song or YouTube URL>` — create an approximate instrumental using FFmpeg center-channel vocal cancellation. This is **not AI stem separation**; centered vocals are reduced, but vocals may remain and sound quality depends on the original mix.
 - `/radio` — show the Kerala-origin Akashvani station list.

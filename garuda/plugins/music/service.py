@@ -222,7 +222,7 @@ class MusicService:
         # Warm the next queued item while the current song is playing.
         if len(queue) > 1:
             upcoming = queue[1]
-            kind = "video" if upcoming.get("video") else "audio"
+            kind = "video" if upcoming.get("video") or upcoming.get("group_video") else "audio"
             key = f"{kind}:{self.video_id(upcoming['url'])}"
             task = self._prefetch_tasks.get(key)
             if task is None or task.done():
@@ -252,6 +252,21 @@ class MusicService:
             error = str(exc).lower()
             if "already" not in error and "groupcall_already_started" not in error:
                 raise
+
+    @staticmethod
+    def _build_stream(media_path: str, song: dict) -> MediaStream:
+        """Build the VC stream: only /vplay includes video; /gplay is audio-only."""
+        if song.get("video"):
+            return MediaStream(
+                media_path,
+                audio_parameters=AudioQuality.HIGH,
+                video_parameters=VideoQuality.HD_720p,
+            )
+        return MediaStream(
+            media_path,
+            audio_parameters=AudioQuality.HIGH,
+            video_flags=MediaStream.Flags.IGNORE,
+        )
 
     async def play_next(self, chat_id: int) -> None:
         lock = self.locks.setdefault(chat_id, asyncio.Lock())
@@ -290,21 +305,7 @@ class MusicService:
                     )
                     song["_group_video_sent"] = True
 
-                # /vplay sends audio + video into the Voice Chat.
-                # /gplay sends a native Telegram video message to the group,
-                # but keeps the Voice Chat stream audio-only.
-                if song.get("video"):
-                    stream = MediaStream(
-                        media_path,
-                        audio_parameters=AudioQuality.HIGH,
-                        video_parameters=VideoQuality.HD_720p,
-                    )
-                else:
-                    stream = MediaStream(
-                        media_path,
-                        audio_parameters=AudioQuality.HIGH,
-                        video_flags=MediaStream.Flags.IGNORE,
-                    )
+                stream = self._build_stream(media_path, song)
                 try:
                     await self.calls.play(chat_id, stream)
                 except NoActiveGroupCall:
