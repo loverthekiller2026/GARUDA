@@ -351,42 +351,60 @@ class MusicService:
     MAX_GROUP_VIDEO_BYTES = 49 * 1024 * 1024
 
     async def _make_silent_group_video(self, media_path: str) -> str:
-        """Create a muted MP4; try 480p first, then 360p if encoding or size fails."""
+        """Create a muted MP4 at 480p, falling back to 360p and a compatible encoder."""
         source = Path(media_path)
-        output = source.with_name(f"{source.stem}.silent.mp4")
-        if output.is_file() and 0 < output.stat().st_size <= self.MAX_GROUP_VIDEO_BYTES:
-            return str(output)
-
         failures: list[str] = []
-        for height, width in ((480, 854), (360, 640)):
-            output.unlink(missing_ok=True)
-            process = await asyncio.create_subprocess_exec(
-                "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-                "-i", str(source),
-                "-map", "0:v:0", "-an",
-                "-vf",
-                f"scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2",
-                "-c:v", "libx264", "-preset", "veryfast", "-crf", "28",
-                "-pix_fmt", "yuv420p", "-threads", "2", "-movflags", "+faststart",
-                str(output),
-                stdout=asyncio.subprocess.DEVNULL,
-                stderr=asyncio.subprocess.PIPE,
-            )
-            try:
-                _, stderr = await asyncio.wait_for(process.communicate(), timeout=900)
-            except asyncio.TimeoutError:
-                process.kill()
-                await process.communicate()
-                output.unlink(missing_ok=True)
-                failures.append(f"{height}p conversion timed out after 15 minutes")
-                log.warning("%s; trying lower resolution", failures[-1])
-                continue
 
-            if process.returncode != 0 or not output.is_file() or not output.stat().st_size:
+        # Reuse only a complete output for one of the requested resolutions.
+        for height in (480, 360):
+            cached = source.with_name(f"{source.stem}.silent-{height}p.mp4")
+            if cached.is_file() and 0 < cached.stat().st_size <= self.MAX_GROUP_VIDEO_BYTES:
+                return str(cached)
+
+        for height, width in ((480, 854), (360, 640)):
+            output = source.with_name(f"{source.stem}.silent-{height}p.mp4")
+            output.unlink(missing_ok=True)
+            # Some FFmpeg builds or source streams fail in libx264. Try the
+            # broadly available MPEG-4 Part 2 encoder before dropping resolution.
+            encoders = (
+                ("libx264", ["-preset", "veryfast", "-crf", "28"]),
+                ("mpeg4", ["-q:v", "5"]),
+            )
+            encoded = False
+            for encoder, encoder_args in encoders:
+                process = await asyncio.create_subprocess_exec(
+                    "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+                    "-filter_threads", "1", "-i", str(source),
+                    "-map", "0:v:0", "-an",
+                    "-vf",
+                    f"scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2",
+                    "-c:v", encoder, *encoder_args,
+                    "-pix_fmt", "yuv420p", "-threads:v", "1",
+                    "-movflags", "+faststart", str(output),
+                    stdout=asyncio.subprocess.DEVNULL,
+                    stderr=asyncio.subprocess.PIPE,
+                )
+                try:
+                    _, stderr = await asyncio.wait_for(process.communicate(), timeout=900)
+                except asyncio.TimeoutError:
+                    process.kill()
+                    await process.communicate()
+                    output.unlink(missing_ok=True)
+                    failures.append(f"{height}p {encoder} conversion timed out")
+                    continue
+
+                if process.returncode == 0 and output.is_file() and output.stat().st_size:
+                    encoded = True
+                    break
+
                 output.unlink(missing_ok=True)
-                detail = (stderr or b"").decode("utf-8", "replace")[-1200:]
-                failures.append(f"{height}p FFmpeg failed: {detail or 'no FFmpeg diagnostics'}")
-                log.warning("%s; trying lower resolution", failures[-1])
+                detail = (stderr or b"").decode("utf-8", "replace")[-900:]
+                failures.append(
+                    f"{height}p {encoder} failed: {detail or 'no FFmpeg diagnostics'}"
+                )
+                log.warning("%s; trying fallback encoder/resolution", failures[-1])
+
+            if not encoded:
                 continue
 
             size = output.stat().st_size
@@ -398,27 +416,14 @@ class MusicService:
                 return str(output)
 
             failures.append(
-                f"{height}p output exceeded limit ({size / (1024 * 1024):.1f} MiB)"
+                f"{height}p output exceeded 49 MiB ({size / (1024 * 1024):.1f} MiB)"
             )
             log.warning("%s; trying lower resolution", failures[-1])
+            output.unlink(missing_ok=True)
 
-        output.unlink(missing_ok=True)
         raise RuntimeError(
-            "Muted video conversion failed at both 480p and 360p. "
-            + " | ".join(failures[-2:])
-        )
-
-    async def _send_group_video(self, chat_id: int, media_path: str, song: dict) -> None:
-        """Send a silent native Telegram video reply from GARUDA Bot (not the userbot)."""
-        if not self.bot:
-            raise RuntimeError("GARUDA Bot API is not attached; cannot send the group video.")
-        silent_path = await self._make_silent_group_video(media_path)
-        await self.bot.send_video(
-            chat_id=chat_id,
-            video=FSInputFile(silent_path),
-            caption=f"🎞️ {str(song.get('title', 'GARUDA Video'))[:900]}",
-            supports_streaming=True,
-            reply_to_message_id=song.get("reply_to_message_id"),
+            "Muted video conversion failed at 480p and 360p. "
+            + " | ".join(failures[-4:])
         )
 
     async def play_next(self, chat_id: int) -> None:
