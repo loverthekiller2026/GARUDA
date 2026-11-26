@@ -3,8 +3,8 @@ aiosqlite>=0.20,<1.0
 pydantic-settings>=2.5,<3.0
 python-dotenv>=1.0,<2.0
 
-# Music: Pyrogram StringSession + PyTgCalls, matching ShizuMusic's engine.
-pyrofork>=2.3.71,<3.0
+# Music: Pyrofork provides the raw Telegram group-call types required by PyTgCalls.
+pyrofork==2.3.69
 py-tgcalls==2.3.3
 ntgcalls>=2.2.4,<3.0.0
 py-yt-search==0.6.2
