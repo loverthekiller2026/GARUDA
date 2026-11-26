@@ -141,7 +141,7 @@ class MusicService:
             "socket_timeout": 30,
         }
         if kind == "video":
-            # /gplay and /vplay need a Telegram-compatible MP4 container.
+            # /gplay needs a Telegram-compatible MP4 container.
             options.update({
                 "format": "best[ext=mp4]/bestvideo*+bestaudio/best[ext=mp4]",
                 "js_runtimes": {"deno": {}},
