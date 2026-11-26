@@ -336,33 +336,76 @@ def test_ytdlp_format_selectors_allow_available_audio_and_video_formats():
     assert seen[1]["js_runtimes"] == {"deno": {}}
 
 
-def test_gplay_upload_uses_pyrogram_and_enforces_300_mib_limit():
+def test_gplay_upload_uses_bot_reply_and_silent_video():
     import asyncio
     import tempfile
     from pathlib import Path
     from types import SimpleNamespace
-    import pytest
 
     async def run():
         with tempfile.TemporaryDirectory() as directory:
             media = Path(directory, "clip.mp4")
-            media.write_bytes(b"video")
+            media.write_bytes(b"source-video")
+            silent = Path(directory, "clip.silent.mp4")
+            silent.write_bytes(b"muted-video")
             sent = {}
 
             async def send_video(**kwargs):
                 sent.update(kwargs)
 
-            client = SimpleNamespace(send_video=send_video)
-            service = MusicService(SimpleNamespace(music_download_dir=directory))
-            service.client = client
-            await service._send_group_video(-1001, str(media), {"title": "Test"})
-            assert sent["chat_id"] == -1001
-            assert sent["video"] == str(media)
-            assert sent["parse_mode"] is None
-            assert sent["supports_streaming"] is True
+            async def make_silent(_path):
+                return str(silent)
 
-            media.write_bytes(b"x" * (service.MAX_GROUP_VIDEO_BYTES + 1))
-            with pytest.raises(RuntimeError, match="300 MB"):
-                await service._send_group_video(-1001, str(media), {"title": "Too large"})
+            bot = SimpleNamespace(send_video=send_video)
+            service = MusicService(SimpleNamespace(music_download_dir=directory))
+            service.bot = bot
+            service._make_silent_group_video = make_silent
+            await service._send_group_video(
+                -1001, str(media),
+                {"title": "Test", "reply_to_message_id": 123},
+            )
+            assert sent["chat_id"] == -1001
+            assert sent["video"].path == str(silent)
+            assert sent["supports_streaming"] is True
+            assert sent["reply_to_message_id"] == 123
+            assert sent["caption"] == "🎞️ Test"
+
+    asyncio.run(run())
+
+
+def test_gplay_silent_video_conversion_removes_audio_with_ffmpeg():
+    import asyncio
+    import tempfile
+    from pathlib import Path
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    async def run():
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory, "source.mp4")
+            source.write_bytes(b"source")
+            captured = {}
+
+            class FakeProcess:
+                returncode = 0
+
+                async def communicate(self):
+                    return b"", b""
+
+            async def fake_exec(*args, **kwargs):
+                captured["args"] = args
+                Path(args[-1]).write_bytes(b"silent-video")
+                return FakeProcess()
+
+            service = MusicService(SimpleNamespace(music_download_dir=directory))
+            with patch("asyncio.create_subprocess_exec", fake_exec):
+                output = await service._make_silent_group_video(str(source))
+
+            assert Path(output).name == "source.silent.mp4"
+            args = captured["args"]
+            assert "-an" in args
+            assert "0:v:0" in args
+            assert "-c:v" in args and "libx264" in args
+            assert Path(output).read_bytes() == b"silent-video"
 
     asyncio.run(run())
