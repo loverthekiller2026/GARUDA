@@ -265,3 +265,70 @@ def test_music_ytdlp_does_not_set_cookiefile_when_unconfigured():
         )
 
     assert "cookiefile" not in captured
+
+
+def test_music_shutdown_leaves_active_calls_without_global_stop_method():
+    import asyncio
+    from types import SimpleNamespace
+
+    async def run():
+        service = MusicService(SimpleNamespace(music_download_dir="./data/music"))
+        calls = SimpleNamespace()
+        left = []
+
+        async def leave_call(chat_id):
+            left.append(chat_id)
+
+        calls.leave_call = leave_call
+        service.calls = calls
+        service.playing = {-1001, -1002}
+        service.client = SimpleNamespace(stop=lambda: asyncio.sleep(0))
+
+        await service.stop()
+
+        assert set(left) == {-1001, -1002}
+        assert not service.playing
+
+    asyncio.run(run())
+
+
+def test_ytdlp_format_selectors_allow_available_audio_and_video_formats():
+    import tempfile
+    from pathlib import Path
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    settings = SimpleNamespace(
+        music_download_dir=tempfile.mkdtemp(),
+        shruthi_api_url="https://api.shrutibots.in",
+        shruthi_api_key=None,
+    )
+    service = MusicService(settings)
+    seen = []
+
+    class FakeYoutubeDL:
+        def __init__(self, options):
+            seen.append(options.copy())
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def download(self, urls):
+            extension = "mp4" if self_video else "webm"
+            Path(settings.music_download_dir, f"dQw4w9WgXcQ.{extension}").write_bytes(b"media")
+
+    self_video = False
+    with patch("yt_dlp.YoutubeDL", FakeYoutubeDL):
+        service._download_with_ytdlp(
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "audio", "dQw4w9WgXcQ"
+        )
+        self_video = True
+        service._download_with_ytdlp(
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "video", "dQw4w9WgXcQ"
+        )
+
+    assert seen[0]["format"] == "bestaudio/best"
+    assert seen[1]["format"] == "best[ext=mp4]/bestvideo+bestaudio/best"

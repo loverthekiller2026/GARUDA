@@ -74,10 +74,14 @@ class MusicService:
             await asyncio.gather(*tasks, return_exceptions=True)
         self._prefetch_tasks.clear()
         if self.calls:
-            try:
-                await self.calls.stop()
-            except Exception:
-                log.exception("Error stopping PyTgCalls")
+            # PyTgCalls 2.x has no global stop() method. Leave each active
+            # voice chat, then stop its underlying MTProto client below.
+            for chat_id in tuple(self.playing):
+                try:
+                    await self.calls.leave_call(chat_id)
+                except Exception:
+                    log.exception("Error leaving voice chat %s during shutdown", chat_id)
+            self.playing.clear()
         if self.client:
             try:
                 await self.client.stop()
@@ -141,11 +145,13 @@ class MusicService:
         if kind == "video":
             # /gplay and /vplay need a Telegram-compatible MP4 container.
             options.update({
-                "format": "best[ext=mp4]/bestvideo[ext=mp4]+bestaudio[ext=m4a]/best",
+                "format": "best[ext=mp4]/bestvideo+bestaudio/best",
                 "merge_output_format": "mp4",
             })
         else:
-            options["format"] = "bestaudio[ext=m4a]/bestaudio"
+            # Do not pin audio to m4a: YouTube may only expose webm/opus
+            # for a particular video or authenticated session.
+            options["format"] = "bestaudio/best"
 
         # YOUTUBE_COOKIES contains a Netscape-format export stored as a
         # Railway secret. yt-dlp needs a cookie file, so create a short-lived
