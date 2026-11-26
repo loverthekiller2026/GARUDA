@@ -64,7 +64,7 @@ def test_music_queue_rejects_more_than_twenty_tracks():
 
 
 
-def test_gplay_resolves_video_file_for_group_message_and_audio_stream():
+def test_gplay_resolves_video_file_for_voice_chat_av_stream():
     import asyncio
     from types import SimpleNamespace
 
