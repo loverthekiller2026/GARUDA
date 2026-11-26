@@ -45,6 +45,10 @@ def test_music_video_id_rejects_non_youtube_and_path_payloads():
 
 
 def test_music_queue_rejects_more_than_twenty_tracks():
+    import asyncio
+    import pytest
+    from types import SimpleNamespace
+
     async def run():
         settings = SimpleNamespace(
             music_download_dir="./data/music",
