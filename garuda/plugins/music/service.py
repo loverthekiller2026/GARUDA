@@ -22,6 +22,7 @@ from pytgcalls.exceptions import NoActiveGroupCall
 from pytgcalls.types import AudioQuality, MediaStream, StreamEnded, VideoQuality
 
 from py_yt import VideosSearch
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import FSInputFile
 
 log = logging.getLogger(__name__)
@@ -436,13 +437,34 @@ class MusicService:
         if size <= 0 or size > self.MAX_GROUP_VIDEO_BYTES:
             raise RuntimeError("Compressed group video is outside the Telegram Bot API upload limit.")
 
-        await self.bot.send_video(
-            chat_id=chat_id,
-            video=FSInputFile(silent_path),
-            caption=f"🎞️ {html.escape(str(song.get('title') or 'GARUDA'))}",
-            supports_streaming=True,
-            reply_to_message_id=song.get("reply_to_message_id"),
-        )
+        send_kwargs = {
+            "chat_id": chat_id,
+            "video": FSInputFile(silent_path),
+            "caption": f"🎞️ {html.escape(str(song.get('title') or 'GARUDA'))}",
+            "supports_streaming": True,
+        }
+        reply_to_message_id = song.get("reply_to_message_id")
+        if reply_to_message_id is not None:
+            try:
+                await self.bot.send_video(
+                    **send_kwargs,
+                    reply_to_message_id=reply_to_message_id,
+                )
+            except TelegramBadRequest as exc:
+                # The command may have been deleted while the song was downloading
+                # or waiting in the queue. A missing reply target must not block
+                # playback; retry the same upload as a normal group message.
+                if "message to be replied not found" not in str(exc).lower():
+                    raise
+                log.warning(
+                    "Original /gplay command %s is no longer available in %s; "
+                    "sending the video without a reply",
+                    reply_to_message_id,
+                    chat_id,
+                )
+                await self.bot.send_video(**send_kwargs)
+        else:
+            await self.bot.send_video(**send_kwargs)
         log.info("Sent silent group video for %s (%s)", song.get("title"), silent_path)
 
     async def play_next(self, chat_id: int) -> None:
