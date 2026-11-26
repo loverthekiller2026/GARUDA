@@ -107,6 +107,7 @@ Create a Railway project from this GitHub repository and deploy from **main**. I
 | `SMFEED_INSTAGRAM_ACCESS_TOKEN` | SM Feed | Instagram User access token for the connected Professional (Business/Creator) account, with `instagram_business_basic`. This reads media from the authorized account, not arbitrary personal accounts. |
 | `SMFEED_FACEBOOK_PAGE_ACCESS_TOKEN` | SM Feed | Page access token from a Meta app; reading Page-owned feed posts requires `pages_read_engagement`, `pages_read_user_content`, and the required Page task/access. Public Pages you do not manage require Meta's Page Public Content Access feature. |
 | `META_GRAPH_API_VERSION` | SM Feed | Meta Graph API version; default `v27.0`. |
+| `YOUTUBE_COOKIES` | Optional Music fallback | Netscape-format cookie export contents for yt-dlp when YouTube blocks unauthenticated requests. Store as a Railway secret; cookies expire and may need replacement. |
 | `PYROGRAM_API_ID` | Music + VC Guard | Get your own Telegram API ID at **https://my.telegram.org** under API development tools. |
 | `PYROGRAM_API_HASH` | Music + VC Guard | The API hash shown beside the API ID at **https://my.telegram.org**. Treat it as a secret. |
 | `PYROGRAM_SESSION_STRING` | Music + VC Guard | Generate a Pyrogram StringSession locally with a trusted session generator using your own Telegram account. Put the resulting string directly into Railway Variables. Never share it; it grants access to that Telegram account. |
@@ -115,7 +116,7 @@ Create a Railway project from this GitHub repository and deploy from **main**. I
 - To get shruthi api - Use https://dash.shrutibots.in/
 - Use **Pyrogram StringSession only** for the user-client login.
 - Do not create, upload, or depend on a `.session` file.
-- Do not use YouTube cookies or browser-cookie exports. A cookies file is not part of the default design.
+- Optional YouTube authentication: set `YOUTUBE_COOKIES` to the contents of a Netscape-format cookie export in Railway Variables. GARUDA writes it to a short-lived, owner-only temporary file for yt-dlp and deletes that file after each download attempt. Cookies can expire or be revoked; they are not permanent. Never commit or share cookie contents.
 - `PYROGRAM_API_ID`, `PYROGRAM_API_HASH`, and `PYROGRAM_SESSION_STRING` are separate credentials; the session string does not replace the API ID/hash.
 - Generate the session locally, keep it private, and add it directly to Railway Variables. Never commit it to GitHub.
 - The current Music implementation uses the Shruthi `/download` endpoint and its `url`, `type`, and `api_key` query parameters as found in the supplied ShizuMusic implementation. Keep the key only in Railway Variables; never hardcode it or commit it.
@@ -168,7 +169,7 @@ Railway variables for this plugin:
 - `MUSIC_DOWNLOAD_DIR`: set `/data/music` in Railway Variables; attach a Railway Volume mounted at `/data`
 
 The API key is intentionally read from an environment variable instead of being
-copied into source code. The assistant account must be a member of the target
+copied into source code. If YouTube returns an anti-bot challenge, GARUDA can optionally use `YOUTUBE_COOKIES` for the yt-dlp fallback. This does not repair Shruthi API server-side HTTP 500 errors, and YouTube may still reject expired or revoked cookies. The assistant account must be a member of the target
 group and have permission to join/manage its voice chat. The bot itself must
 also be present in the group. Keep the StringSession and API key private.
 

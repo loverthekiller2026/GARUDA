@@ -30,3 +30,10 @@ def test_command_ui_image_variables_are_loaded(monkeypatch):
     assert settings.start_image_url == "https://example.com/start.jpg"
     assert settings.ping_image_url == "https://example.com/ping.jpg"
     assert settings.help_image_url == "https://example.com/help.jpg"
+
+
+def test_youtube_cookies_variable_is_loaded(monkeypatch):
+    cookie_text = "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tTEST\tvalue"
+    monkeypatch.setenv("YOUTUBE_COOKIES", cookie_text)
+    settings = Settings(_env_file=None, bot_token="x" * 30)
+    assert settings.youtube_cookies == cookie_text

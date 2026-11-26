@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     # Same Shruthi API endpoint and query contract used by ShizuMusic.
     shruthi_api_url: str = "https://api.shrutibots.in"
     shruthi_api_key: str | None = None
+    # Optional Netscape-format YouTube cookies; keep only in Railway Variables.
+    youtube_cookies: str | None = None
     music_download_dir: str = "./data/music"
     # Official API credentials for SM Feed; secrets are supplied via Railway Variables.
     smfeed_youtube_api_key: str | None = None

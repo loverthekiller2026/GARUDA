@@ -185,3 +185,83 @@ def test_music_direct_fallback_uses_mp4_for_video_and_m4a_for_audio():
             "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "audio", "dQw4w9WgXcQ"
         )
         assert Path(audio).suffix == ".m4a"
+
+
+def test_music_ytdlp_uses_and_removes_temporary_cookie_file():
+    import tempfile
+    from pathlib import Path
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    cookie_text = "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tTEST\tsecret-value"
+    settings = SimpleNamespace(
+        music_download_dir=tempfile.mkdtemp(),
+        shruthi_api_url="https://api.shrutibots.in",
+        shruthi_api_key=None,
+        youtube_cookies=cookie_text,
+    )
+    service = MusicService(settings)
+    captured = {}
+
+    class FakeYoutubeDL:
+        def __init__(self, options):
+            self.options = options
+            captured.update(options)
+
+        def __enter__(self):
+            cookie_path = Path(self.options["cookiefile"])
+            captured["cookie_contents"] = cookie_path.read_text(encoding="utf-8")
+            captured["cookie_mode"] = cookie_path.stat().st_mode & 0o777
+            captured["cookie_path"] = str(cookie_path)
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def download(self, urls):
+            Path(settings.music_download_dir, "dQw4w9WgXcQ.m4a").write_bytes(b"media")
+
+    with patch("yt_dlp.YoutubeDL", FakeYoutubeDL):
+        result = service._download_with_ytdlp(
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "audio", "dQw4w9WgXcQ"
+        )
+
+    assert Path(result).suffix == ".m4a"
+    assert cookie_text in captured["cookie_contents"]
+    assert captured["cookie_mode"] == 0o600
+    assert not Path(captured["cookie_path"]).exists()
+
+
+def test_music_ytdlp_does_not_set_cookiefile_when_unconfigured():
+    import tempfile
+    from pathlib import Path
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    settings = SimpleNamespace(
+        music_download_dir=tempfile.mkdtemp(),
+        shruthi_api_url="https://api.shrutibots.in",
+        shruthi_api_key=None,
+    )
+    service = MusicService(settings)
+    captured = {}
+
+    class FakeYoutubeDL:
+        def __init__(self, options):
+            captured.update(options)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def download(self, urls):
+            Path(settings.music_download_dir, "dQw4w9WgXcQ.m4a").write_bytes(b"media")
+
+    with patch("yt_dlp.YoutubeDL", FakeYoutubeDL):
+        service._download_with_ytdlp(
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "audio", "dQw4w9WgXcQ"
+        )
+
+    assert "cookiefile" not in captured

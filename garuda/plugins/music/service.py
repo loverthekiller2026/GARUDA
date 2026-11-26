@@ -7,6 +7,7 @@ import os
 import random
 import re
 import time
+import tempfile
 from urllib.parse import parse_qs, urlparse
 from pathlib import Path
 from typing import Any
@@ -146,8 +147,35 @@ class MusicService:
         else:
             options["format"] = "bestaudio[ext=m4a]/bestaudio"
 
-        with yt_dlp.YoutubeDL(options) as downloader:
-            downloader.download([url])
+        # YOUTUBE_COOKIES contains a Netscape-format export stored as a
+        # Railway secret. yt-dlp needs a cookie file, so create a short-lived
+        # owner-only file and remove it even if the download fails.
+        cookie_text = getattr(self.settings, "youtube_cookies", None)
+        cookie_path: str | None = None
+        try:
+            if cookie_text and cookie_text.strip():
+                with tempfile.NamedTemporaryFile(
+                    mode="w",
+                    encoding="utf-8",
+                    newline="",
+                    prefix=".yt-cookies-",
+                    suffix=".txt",
+                    dir=self.download_dir,
+                    delete=False,
+                ) as cookie_file:
+                    cookie_file.write(cookie_text.strip() + "\n")
+                    cookie_path = cookie_file.name
+                os.chmod(cookie_path, 0o600)
+                options["cookiefile"] = cookie_path
+
+            with yt_dlp.YoutubeDL(options) as downloader:
+                downloader.download([url])
+        finally:
+            if cookie_path:
+                try:
+                    os.unlink(cookie_path)
+                except FileNotFoundError:
+                    pass
 
         allowed = {".mp4"} if kind == "video" else {".m4a", ".mp3", ".opus", ".webm", ".ogg"}
         candidates = [
