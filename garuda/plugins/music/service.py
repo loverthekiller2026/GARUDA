@@ -426,6 +426,25 @@ class MusicService:
             + " | ".join(failures[-4:])
         )
 
+    async def _send_group_video(self, chat_id: int, media_path: str, song: dict) -> None:
+        """Send the compressed, audio-free MP4 to the group as a native video."""
+        if not self.bot:
+            raise RuntimeError("Telegram bot client is not available for group video upload.")
+
+        silent_path = await self._make_silent_group_video(media_path)
+        size = Path(silent_path).stat().st_size
+        if size <= 0 or size > self.MAX_GROUP_VIDEO_BYTES:
+            raise RuntimeError("Compressed group video is outside the Telegram Bot API upload limit.")
+
+        await self.bot.send_video(
+            chat_id=chat_id,
+            video=FSInputFile(silent_path),
+            caption=f"🎞️ {html.escape(str(song.get('title') or 'GARUDA'))}",
+            supports_streaming=True,
+            reply_to_message_id=song.get("reply_to_message_id"),
+        )
+        log.info("Sent silent group video for %s (%s)", song.get("title"), silent_path)
+
     async def play_next(self, chat_id: int) -> None:
         lock = self.locks.setdefault(chat_id, asyncio.Lock())
         async with lock:
