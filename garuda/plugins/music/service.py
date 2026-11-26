@@ -351,22 +351,23 @@ class MusicService:
     MAX_GROUP_VIDEO_BYTES = 49 * 1024 * 1024
 
     async def _make_silent_group_video(self, media_path: str) -> str:
-        """Create a muted MP4 at 480p, falling back to 360p for Bot API uploads."""
+        """Create a muted MP4; try 480p first, then 360p if encoding or size fails."""
         source = Path(media_path)
-        output = source.with_name(f"{source.stem}.silent-480p.mp4")
+        output = source.with_name(f"{source.stem}.silent.mp4")
         if output.is_file() and 0 < output.stat().st_size <= self.MAX_GROUP_VIDEO_BYTES:
             return str(output)
 
-        last_error = ""
+        failures: list[str] = []
         for height, width in ((480, 854), (360, 640)):
             output.unlink(missing_ok=True)
             process = await asyncio.create_subprocess_exec(
                 "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
                 "-i", str(source),
                 "-map", "0:v:0", "-an",
-                "-vf", f"scale={width}:{height}:force_original_aspect_ratio=decrease",
+                "-vf",
+                f"scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2",
                 "-c:v", "libx264", "-preset", "veryfast", "-crf", "28",
-                "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+                "-pix_fmt", "yuv420p", "-threads", "2", "-movflags", "+faststart",
                 str(output),
                 stdout=asyncio.subprocess.DEVNULL,
                 stderr=asyncio.subprocess.PIPE,
@@ -377,12 +378,16 @@ class MusicService:
                 process.kill()
                 await process.communicate()
                 output.unlink(missing_ok=True)
-                raise RuntimeError("Muted video conversion timed out (15 minutes).")
+                failures.append(f"{height}p conversion timed out after 15 minutes")
+                log.warning("%s; trying lower resolution", failures[-1])
+                continue
 
             if process.returncode != 0 or not output.is_file() or not output.stat().st_size:
                 output.unlink(missing_ok=True)
-                detail = (stderr or b"").decode("utf-8", "replace")[-500:]
-                raise RuntimeError(f"Muted video conversion failed: {detail}")
+                detail = (stderr or b"").decode("utf-8", "replace")[-1200:]
+                failures.append(f"{height}p FFmpeg failed: {detail or 'no FFmpeg diagnostics'}")
+                log.warning("%s; trying lower resolution", failures[-1])
+                continue
 
             size = output.stat().st_size
             if size <= self.MAX_GROUP_VIDEO_BYTES:
@@ -391,12 +396,16 @@ class MusicService:
                     height, output, size / (1024 * 1024),
                 )
                 return str(output)
-            last_error = f"{height}p output is {size / (1024 * 1024):.1f} MiB"
+
+            failures.append(
+                f"{height}p output exceeded limit ({size / (1024 * 1024):.1f} MiB)"
+            )
+            log.warning("%s; trying lower resolution", failures[-1])
 
         output.unlink(missing_ok=True)
         raise RuntimeError(
-            "Muted video remains above Telegram Bot API's 50 MB upload limit after "
-            f"480p and 360p conversion ({last_error})."
+            "Muted video conversion failed at both 480p and 360p. "
+            + " | ".join(failures[-2:])
         )
 
     async def _send_group_video(self, chat_id: int, media_path: str, song: dict) -> None:
