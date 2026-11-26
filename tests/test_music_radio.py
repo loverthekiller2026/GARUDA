@@ -94,7 +94,7 @@ def test_gplay_resolves_video_file_for_group_message_and_audio_stream():
 
 
 
-def test_gplay_builds_audio_only_voice_chat_stream():
+def test_gplay_builds_audio_and_video_voice_chat_stream():
     import garuda.plugins.music.service as music_service_module
 
     created = {}
@@ -112,40 +112,15 @@ def test_gplay_builds_audio_only_voice_chat_stream():
     try:
         stream = MusicService._build_stream(
             "/tmp/example.mp4",
-            {"video": False, "group_video": True},
+            {"group_video": True},
         )
     finally:
         music_service_module.MediaStream = original
 
     assert isinstance(stream, FakeMediaStream)
     assert created["path"] == "/tmp/example.mp4"
-    assert created["video_flags"] == "ignore"
-    assert "video_parameters" not in created
-
-
-def test_vplay_builds_video_voice_chat_stream():
-    import garuda.plugins.music.service as music_service_module
-
-    created = {}
-
-    class FakeMediaStream:
-        def __init__(self, path, **kwargs):
-            created["path"] = path
-            created.update(kwargs)
-
-    original = music_service_module.MediaStream
-    music_service_module.MediaStream = FakeMediaStream
-    try:
-        stream = MusicService._build_stream(
-            "/tmp/example.mp4",
-            {"video": True, "group_video": False},
-        )
-    finally:
-        music_service_module.MediaStream = original
-
-    assert isinstance(stream, FakeMediaStream)
-    assert created["video_parameters"] is music_service_module.VideoQuality.HD_720p
-
+    assert created["video_parameters"] is music_service_module.VideoQuality.SD_480p
+    assert "video_flags" not in created
 
 
 def test_music_direct_fallback_uses_mp4_for_video_and_m4a_for_audio():
@@ -334,166 +309,3 @@ def test_ytdlp_format_selectors_allow_available_audio_and_video_formats():
     assert seen[1]["format"] == "best[ext=mp4]/bestvideo*+bestaudio/best[ext=mp4]"
     assert seen[0]["js_runtimes"] == {"deno": {}}
     assert seen[1]["js_runtimes"] == {"deno": {}}
-
-
-def test_gplay_upload_uses_bot_reply_and_silent_video():
-    import asyncio
-    import tempfile
-    from pathlib import Path
-    from types import SimpleNamespace
-
-    async def run():
-        with tempfile.TemporaryDirectory() as directory:
-            media = Path(directory, "clip.mp4")
-            media.write_bytes(b"source-video")
-            silent = Path(directory, "clip.silent.mp4")
-            silent.write_bytes(b"muted-video")
-            sent = {}
-
-            async def send_video(**kwargs):
-                sent.update(kwargs)
-
-            async def make_silent(_path):
-                return str(silent)
-
-            bot = SimpleNamespace(send_video=send_video)
-            service = MusicService(SimpleNamespace(music_download_dir=directory))
-            service.bot = bot
-            service._make_silent_group_video = make_silent
-            await service._send_group_video(
-                -1001, str(media),
-                {"title": "Test", "reply_to_message_id": 123},
-            )
-            assert sent["chat_id"] == -1001
-            assert sent["video"].path == str(silent)
-            assert sent["supports_streaming"] is True
-            assert sent["reply_to_message_id"] == 123
-            assert sent["caption"] == "🎞️ Test"
-
-    asyncio.run(run())
-
-
-def test_gplay_silent_video_conversion_removes_audio_with_ffmpeg():
-    import asyncio
-    import tempfile
-    from pathlib import Path
-    from types import SimpleNamespace
-    from unittest.mock import patch
-
-    async def run():
-        with tempfile.TemporaryDirectory() as directory:
-            source = Path(directory, "source.mp4")
-            source.write_bytes(b"source")
-            captured = {}
-
-            class FakeProcess:
-                returncode = 0
-
-                async def communicate(self):
-                    return b"", b""
-
-            async def fake_exec(*args, **kwargs):
-                captured["args"] = args
-                Path(args[-1]).write_bytes(b"silent-video")
-                return FakeProcess()
-
-            service = MusicService(SimpleNamespace(music_download_dir=directory))
-            with patch("asyncio.create_subprocess_exec", fake_exec):
-                output = await service._make_silent_group_video(str(source))
-
-            assert Path(output).name == "source.silent-480p.mp4"
-            args = captured["args"]
-            assert "-an" in args
-            assert "0:v:0" in args
-            assert "-c:v" in args and "libx264" in args
-            assert Path(output).read_bytes() == b"silent-video"
-
-    asyncio.run(run())
-
-
-def test_gplay_conversion_uses_480p_then_360p_when_needed():
-    import asyncio
-    import tempfile
-    from pathlib import Path
-    from types import SimpleNamespace
-    from unittest.mock import patch
-
-    async def run():
-        with tempfile.TemporaryDirectory() as directory:
-            source = Path(directory, "source.mp4")
-            source.write_bytes(b"source")
-            calls = []
-
-            class FakeProcess:
-                returncode = 0
-
-                def __init__(self, output, oversized):
-                    self.output = output
-                    self.oversized = oversized
-
-                async def communicate(self):
-                    if self.oversized:
-                        with open(self.output, "wb") as stream:
-                            stream.seek(MusicService.MAX_GROUP_VIDEO_BYTES + 1)
-                            stream.write(b"x")
-                    else:
-                        Path(self.output).write_bytes(b"small-video")
-                    return b"", b""
-
-            async def fake_exec(*args, **kwargs):
-                output = args[-1]
-                calls.append(args)
-                return FakeProcess(output, len(calls) == 1)
-
-            service = MusicService(SimpleNamespace(music_download_dir=directory))
-            with patch("asyncio.create_subprocess_exec", fake_exec):
-                result = await service._make_silent_group_video(str(source))
-
-            assert result.endswith("source.silent.mp4")
-            assert len(calls) == 2
-            assert "scale=854:480:force_original_aspect_ratio=decrease:force_divisible_by=2" in calls[0]
-            assert "scale=640:360:force_original_aspect_ratio=decrease:force_divisible_by=2" in calls[1]
-            assert "-an" in calls[0] and "-an" in calls[1]
-            assert Path(result).read_bytes() == b"small-video"
-
-    asyncio.run(run())
-
-
-def test_gplay_conversion_falls_back_to_360p_after_ffmpeg_error():
-    import asyncio
-    import tempfile
-    from pathlib import Path
-    from types import SimpleNamespace
-    from unittest.mock import patch
-
-    async def run():
-        with tempfile.TemporaryDirectory() as directory:
-            source = Path(directory, "source.mp4")
-            source.write_bytes(b"source")
-            calls = []
-
-            class FakeProcess:
-                def __init__(self, output, succeeds):
-                    self.output = output
-                    self.succeeds = succeeds
-                    self.returncode = 0 if succeeds else 1
-
-                async def communicate(self):
-                    if self.succeeds:
-                        Path(self.output).write_bytes(b"360p-video")
-                    return b"", b"" if self.succeeds else b"libx264 encoder error"
-
-            async def fake_exec(*args, **kwargs):
-                calls.append(args)
-                return FakeProcess(args[-1], len(calls) == 2)
-
-            service = MusicService(SimpleNamespace(music_download_dir=directory))
-            with patch("asyncio.create_subprocess_exec", fake_exec):
-                result = await service._make_silent_group_video(str(source))
-
-            assert len(calls) == 2
-            assert "scale=854:480:force_original_aspect_ratio=decrease:force_divisible_by=2" in calls[0]
-            assert "scale=640:360:force_original_aspect_ratio=decrease:force_divisible_by=2" in calls[1]
-            assert Path(result).read_bytes() == b"360p-video"
-
-    asyncio.run(run())
