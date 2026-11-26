@@ -409,3 +409,51 @@ def test_gplay_silent_video_conversion_removes_audio_with_ffmpeg():
             assert Path(output).read_bytes() == b"silent-video"
 
     asyncio.run(run())
+
+
+def test_gplay_conversion_uses_480p_then_360p_when_needed():
+    import asyncio
+    import tempfile
+    from pathlib import Path
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    async def run():
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory, "source.mp4")
+            source.write_bytes(b"source")
+            calls = []
+
+            class FakeProcess:
+                returncode = 0
+
+                def __init__(self, output, oversized):
+                    self.output = output
+                    self.oversized = oversized
+
+                async def communicate(self):
+                    if self.oversized:
+                        with open(self.output, "wb") as stream:
+                            stream.seek(MusicService.MAX_GROUP_VIDEO_BYTES + 1)
+                            stream.write(b"x")
+                    else:
+                        Path(self.output).write_bytes(b"small-video")
+                    return b"", b""
+
+            async def fake_exec(*args, **kwargs):
+                output = args[-1]
+                calls.append(args)
+                return FakeProcess(output, len(calls) == 1)
+
+            service = MusicService(SimpleNamespace(music_download_dir=directory))
+            with patch("asyncio.create_subprocess_exec", fake_exec):
+                result = await service._make_silent_group_video(str(source))
+
+            assert result.endswith("source.silent.mp4")
+            assert len(calls) == 2
+            assert "scale=854:480:force_original_aspect_ratio=decrease" in calls[0]
+            assert "scale=640:360:force_original_aspect_ratio=decrease" in calls[1]
+            assert "-an" in calls[0] and "-an" in calls[1]
+            assert Path(result).read_bytes() == b"small-video"
+
+    asyncio.run(run())
