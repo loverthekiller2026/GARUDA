@@ -353,7 +353,7 @@ class MusicService:
     async def _make_silent_group_video(self, media_path: str) -> str:
         """Create a muted MP4 at 480p, falling back to 360p for Bot API uploads."""
         source = Path(media_path)
-        output = source.with_name(f"{source.stem}.silent.mp4")
+        output = source.with_name(f"{source.stem}.silent-480p.mp4")
         if output.is_file() and 0 < output.stat().st_size <= self.MAX_GROUP_VIDEO_BYTES:
             return str(output)
 
