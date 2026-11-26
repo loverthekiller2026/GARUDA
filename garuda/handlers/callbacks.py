@@ -75,13 +75,40 @@ SECTIONS = {
 async def start_menu_callback(callback: CallbackQuery) -> None:
     section = callback.data.split(":", 1)[1]
     await callback.answer()
-    if not callback.message:
+    message = callback.message
+    if not message:
         return
+
     if section == "home":
-        await callback.message.edit_text(build_start_text(), reply_markup=build_start_keyboard())
-        return
-    await callback.message.edit_text(
-        SECTIONS.get(section, "Unknown section."),
-        reply_markup=BACK,
-        disable_web_page_preview=True,
-    )
+        text = build_start_text()
+        markup = build_start_keyboard()
+        preview = None
+    else:
+        text = SECTIONS.get(section, "Unknown section.")
+        markup = BACK
+        preview = False
+
+    # Dashboard buttons may be attached to a photo/video (caption) or to a
+    # text message. Calling edit_text on a media message with no text raises
+    # Telegram's "there is no text in the message to edit" error.
+    if message.text is not None:
+        await message.edit_text(
+            text,
+            reply_markup=markup,
+            disable_web_page_preview=preview,
+        )
+    elif message.caption is not None:
+        await message.edit_caption(
+            caption=text,
+            reply_markup=markup,
+        )
+    else:
+        # A media message without a caption cannot be edited into text.
+        # Keep the original media and send the dashboard as a new message.
+        await callback.bot.send_message(
+            chat_id=message.chat.id,
+            text=text,
+            reply_markup=markup,
+            disable_web_page_preview=preview,
+            reply_to_message_id=message.message_id,
+        )
