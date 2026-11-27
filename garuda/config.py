@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     # Optional Telegram group for centralized application logs (INFO and above).
     log_group_id: int | None = None
+    # Optional support links shown as URL buttons in /start and /help.
+    support_group_url: str | None = None
+    support_channel_url: str | None = None
     # Optional Railway API credentials for owner-only service controls.
     railway_api_token: str | None = None
     railway_service_id: str | None = None

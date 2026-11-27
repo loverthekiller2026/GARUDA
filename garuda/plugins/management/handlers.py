@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from aiogram import Router
 import aiosqlite
 from aiogram.enums import ChatMemberStatus
@@ -132,9 +133,18 @@ async def sudo_user_info(message: Message) -> None:
         await message.reply(f"ℹ️ <code>{target}</code> SUDO അല്ല.")
 
 
-async def _run(message: Message, operation, success: str) -> None:
+async def _run(message: Message, operation, success: str, action_name: str | None = None, target: int | None = None) -> None:
     try:
         await operation()
+        if action_name and target is not None:
+            actor = message.from_user
+            actor_name = actor.full_name if actor else "Unknown"
+            actor_username = f" (@{actor.username})" if actor and actor.username else ""
+            logging.getLogger("garuda.activity").info(
+                "%s | Admin: %s%s [ID: %s] | User: %s | Group: %s [ID: %s]",
+                action_name, actor_name, actor_username, actor.id if actor else "unknown",
+                target, message.chat.title or "Unknown", message.chat.id,
+            )
         await message.reply(success)
     except TelegramAPIError as exc:
         await message.reply(f"❌ Telegram action പരാജയപ്പെട്ടു: {exc.message[:180]}")
@@ -148,7 +158,7 @@ async def ban_user(message: Message) -> None:
     if not target:
         await message.reply("ഉപയോഗം: ഒരു user-ന്റെ message reply ചെയ്ത് /ban അല്ലെങ്കിൽ /ban USER_ID")
         return
-    await _run(message, lambda: message.bot.ban_chat_member(message.chat.id, target), "🔨 User group-ൽ നിന്ന് ban ചെയ്തു.")
+    await _run(message, lambda: message.bot.ban_chat_member(message.chat.id, target), "🔨 User group-ൽ നിന്ന് ban ചെയ്തു.", "🔨 BAN", target)
 
 
 @router.message(Command("unban"))
@@ -174,7 +184,7 @@ async def mute_user(message: Message) -> None:
         can_send_documents=False, can_send_photos=False, can_send_videos=False,
         can_send_video_notes=False, can_send_voice_notes=False, can_send_polls=False,
         can_send_other_messages=False, can_add_web_page_previews=False)
-    await _run(message, lambda: message.bot.restrict_chat_member(message.chat.id, target, permissions), "🔇 User mute ചെയ്തു.")
+    await _run(message, lambda: message.bot.restrict_chat_member(message.chat.id, target, permissions), "🔇 User mute ചെയ്തു.", "🔇 MUTE", target)
 
 
 @router.message(Command("unmute"))

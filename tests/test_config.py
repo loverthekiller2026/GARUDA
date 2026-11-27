@@ -49,3 +49,11 @@ def test_log_group_id_is_loaded_as_integer(monkeypatch):
     monkeypatch.setenv("LOG_GROUP_ID", "-1001234567890")
     settings = Settings(_env_file=None, bot_token="x" * 30)
     assert settings.log_group_id == -1001234567890
+
+
+def test_support_links_are_loaded_from_environment(monkeypatch):
+    monkeypatch.setenv("SUPPORT_GROUP_URL", "https://t.me/garuda_support")
+    monkeypatch.setenv("SUPPORT_CHANNEL_URL", "https://t.me/garuda_updates")
+    settings = Settings(_env_file=None, bot_token="x" * 30)
+    assert settings.support_group_url == "https://t.me/garuda_support"
+    assert settings.support_channel_url == "https://t.me/garuda_updates"

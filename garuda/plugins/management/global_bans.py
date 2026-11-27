@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import html
 
 import aiosqlite
@@ -99,6 +100,14 @@ async def global_ban(message: Message) -> None:
     for chat_id in groups:
         if await _apply_group_ban(message.bot, chat_id, target):
             succeeded += 1
+    actor = message.from_user
+    actor_name = actor.full_name if actor else "Unknown"
+    actor_username = f" (@{actor.username})" if actor and actor.username else ""
+    logging.getLogger("garuda.activity").info(
+        "🌐 GBAN | Admin: %s%s [ID: %s] | User: %s | Issued in: %s [ID: %s] | Applied: %s/%s groups",
+        actor_name, actor_username, actor.id if actor else "unknown", target,
+        message.chat.title or "Unknown", message.chat.id, succeeded, len(groups),
+    )
     await message.reply(
         f"🌐 Global ban saved for <code>{target}</code>. "
         f"Ban applied in <b>{succeeded}/{len(groups)}</b> tracked groups."
@@ -164,7 +173,17 @@ async def bot_group_membership(update: ChatMemberUpdated) -> None:
     if update.chat.type not in {"group", "supergroup"}:
         return
     status = update.new_chat_member.status
+    old_status = update.old_chat_member.status
     if status in {ChatMemberStatus.MEMBER, ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.CREATOR}:
+        if old_status in {ChatMemberStatus.LEFT, ChatMemberStatus.KICKED}:
+            actor = update.from_user
+            actor_name = actor.full_name if actor else "Unknown / invite link"
+            actor_username = f" (@{actor.username})" if actor and actor.username else ""
+            logging.getLogger("garuda.activity").info(
+                "➕ BOT ADDED | Added by: %s%s [ID: %s] | Group: %s [ID: %s]",
+                actor_name, actor_username, actor.id if actor else "unknown",
+                update.chat.title or "Unknown", update.chat.id,
+            )
         await _register_group(update.chat.id, update.chat.title or "")
     elif status in {ChatMemberStatus.LEFT, ChatMemberStatus.KICKED}:
         _registered_groups.discard(update.chat.id)

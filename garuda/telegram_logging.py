@@ -14,6 +14,8 @@ class TelegramLogHandler(logging.Handler):
         self.bot = bot
         self.chat_id = chat_id
         self.bot_token = bot_token
+        # Only explicitly emitted moderation/start/group-join activity reaches Telegram.
+        self.addFilter(lambda record: record.name == "garuda.activity")
         self.queue: asyncio.Queue[str | None] = asyncio.Queue(maxsize=max_queue_size)
         self.worker: asyncio.Task[None] | None = None
 
