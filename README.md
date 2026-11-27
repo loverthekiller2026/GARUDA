@@ -372,3 +372,10 @@ Group admin commands:
 - `/smfeed list`, `/smfeed on`, `/smfeed off`
 
 GARUDA checks for new posts every 90 seconds and posts newly detected items only; adding a source records its latest item first, so it does not backfill old posts. Each platform credential is configured once per Railway service and can be used for multiple subscribed groups. The Instagram token must belong to the professional account whose numeric ID is added. The Facebook token must be authorized to read the Page whose ID is added. Meta may require app review/Advanced Access for use beyond app-role/test accounts; credentials and permissions must be approved by the platform owner. YouTube API quota limits apply.
+
+
+## Cross-Group Member Matching
+
+The Cross-Group Member Matching feature is configured with `CROSSMATCH_HOME_GROUP_ID` (GARUDA's primary group) and `LOG_GROUP_ID` (private report destination). A group admin must explicitly enable tracking in each participating group with `/crossmatch tracking on`; `/crossmatch tracking off` stops tracking and deletes that group's stored member records. Only the configured bot owner can run `/crossmatch https://t.me/public_group` in a private chat. Reports compare Telegram user IDs observed after tracking was enabled and are sent to the configured log group.
+
+**Telegram limitation:** the Bot API does not provide arbitrary full member lists. The plugin therefore reports only common observed members, not a complete count of all members. The bot must be present in both groups and able to receive their messages (disable BotFather privacy mode or grant the appropriate admin access). Public `t.me/username` links are supported; private invite links and `t.me/c` links cannot be resolved by the Bot API.
