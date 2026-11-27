@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     # Optional Netscape-format YouTube cookies; keep only in Railway Variables.
     youtube_cookies: str | None = None
     music_download_dir: str = "./data/music"
+    # Leave the voice chat after this many seconds with no queued songs.
+    music_empty_queue_timeout: int = 60
     # Official API credentials for SM Feed; secrets are supplied via Railway Variables.
     smfeed_youtube_api_key: str | None = None
     smfeed_instagram_access_token: str | None = None
