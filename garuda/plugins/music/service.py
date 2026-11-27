@@ -817,37 +817,43 @@ class MusicService:
         await self._update_player(chat_id)
         log.info("Resumed radio in %s after queued songs finished: %s", chat_id, radio["name"])
 
-    async def switch_current_to_video(self, chat_id: int) -> None:
+    async def toggle_current_media_mode(self, chat_id: int) -> str:
+        """Toggle the current YouTube track between audio-only and VC video."""
         song = self.current_songs.get(chat_id)
         if not song or not self.calls:
-            raise RuntimeError("No current song is available to switch to video.")
-        if song.get("video"):
-            raise RuntimeError("This track is already playing in video mode.")
+            raise RuntimeError("No current song is available to switch media mode.")
+
+        target_video = not bool(song.get("video"))
         was_paused = chat_id in self._paused_at
         if not was_paused:
             await self.calls.pause(chat_id)
             self._paused_at[chat_id] = time.monotonic()
-        video_song = dict(song)
-        video_song["video"] = True
+
+        switched_song = dict(song)
+        switched_song["video"] = target_video
         try:
-            media_path = await self.resolve(video_song)
+            # Resolve the matching audio/video asset, then replace the stream
+            # in the same voice chat without changing the queue entry.
+            media_path = await self.resolve(switched_song)
             self._ignore_stream_end_until[chat_id] = time.monotonic() + 3.0
-            await self.calls.play(chat_id, self._build_stream(media_path, video_song))
+            await self.calls.play(chat_id, self._build_stream(media_path, switched_song))
         except Exception:
             if not was_paused:
                 try:
                     await self.calls.resume(chat_id)
                 except Exception:
-                    log.exception("Could not resume audio after video switch failed in %s", chat_id)
+                    log.exception("Could not resume playback after media-mode switch failed in %s", chat_id)
                 self._paused_at.pop(chat_id, None)
                 self._play_started_at[chat_id] = time.monotonic()
             raise
-        song["video"] = True
+
+        song["video"] = target_video
         song["file_path"] = media_path
         self._play_started_at[chat_id] = time.monotonic()
         self._position_offset[chat_id] = 0.0
         self._paused_at.pop(chat_id, None)
         await self._update_player(chat_id)
+        return "video" if target_video else "audio"
 
     async def attach_player_message(self, chat_id: int, message: Any) -> None:
         self.player_messages[chat_id] = message
@@ -865,6 +871,8 @@ class MusicService:
                     InlineKeyboardButton(text="⏹ Stop", callback_data=f"music:stop:{chat_id}"),
                 ],
             ])
+        song = self.current_songs.get(chat_id)
+        song_mode_is_video = bool(song and song.get("video"))
         return InlineKeyboardMarkup(inline_keyboard=[
             [
                 InlineKeyboardButton(text="▶️ Play", callback_data=f"music:play:{chat_id}"),
@@ -874,7 +882,10 @@ class MusicService:
             [
                 InlineKeyboardButton(text="⏭ Skip", callback_data=f"music:skip:{chat_id}"),
                 InlineKeyboardButton(text="⏹ Stop", callback_data=f"music:stop:{chat_id}"),
-                InlineKeyboardButton(text="🎬 Video", callback_data=f"music:video:{chat_id}"),
+                InlineKeyboardButton(
+                    text="🔊 Audio" if song_mode_is_video else "🎬 Video",
+                    callback_data=f"music:video:{chat_id}",
+                ),
             ],
         ])
 
