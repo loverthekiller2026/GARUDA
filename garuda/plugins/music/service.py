@@ -306,6 +306,11 @@ class MusicService:
 
     async def enqueue(self, chat_id: int, song: dict) -> int:
         self._cancel_empty_queue(chat_id)
+        if chat_id in self.live_streams:
+            # A requested song takes priority over a live stream; radio alone is auto-resumed.
+            self._ignore_stream_end_until[chat_id] = float("inf")
+            self.live_streams.pop(chat_id, None)
+            self.playing.discard(chat_id)
         if chat_id in self.current_radio:
             # Ignore a delayed end event from the replaced live radio stream.
             self._ignore_stream_end_until[chat_id] = float("inf")
@@ -891,10 +896,11 @@ class MusicService:
         live = self.live_streams.get(chat_id)
         if live:
             mode_label = "🎥 VIDEO + AUDIO" if live.get("mode") == "video" else "🔊 AUDIO ONLY"
+            playback_state = "⏸ PAUSED" if chat_id in self._paused_at else "▶️ PLAYING"
             return (
                 "📡 <b>GARUDA LIVE STREAM</b>\n"
                 "━━━━━━━━━━━━━━━━━━━━\n"
-                f"🔴 LIVE · {mode_label}\n"
+                f"{playback_state} · 🔴 LIVE · {mode_label}\n"
                 f"<b>{html.escape(str(live.get('title', 'Live Stream')))}</b>"
             )
         if radio:
