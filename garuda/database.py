@@ -141,6 +141,13 @@ CREATE TABLE IF NOT EXISTS sm_feed_sources (
   PRIMARY KEY(chat_id, platform, source_id)
 );
 CREATE INDEX IF NOT EXISTS idx_sm_feed_enabled ON sm_feed_sources(enabled, platform);
+CREATE TABLE IF NOT EXISTS music_radio_stations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+  url TEXT NOT NULL,
+  added_by INTEGER,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS plugin_settings (
   chat_id INTEGER NOT NULL,
   plugin TEXT NOT NULL,

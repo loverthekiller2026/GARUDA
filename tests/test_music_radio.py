@@ -272,7 +272,7 @@ def test_music_shutdown_leaves_active_calls_without_global_stop_method():
     from types import SimpleNamespace
 
     async def run():
-        service = MusicService(SimpleNamespace(music_download_dir="./data/music"))
+        service = MusicService(SimpleNamespace(music_download_dir="./data/music", shruthi_api_url="https://api.shrutibots.in", shruthi_api_key=None))
         calls = SimpleNamespace()
         left = []
 
@@ -407,5 +407,278 @@ def test_gplay_silent_video_conversion_removes_audio_with_ffmpeg():
             assert "0:v:0" in args
             assert "-c:v" in args and "libx264" in args
             assert Path(output).read_bytes() == b"silent-video"
+
+    asyncio.run(run())
+
+
+def test_music_queue_hands_off_from_radio_and_resumes_station():
+    import asyncio
+    from types import SimpleNamespace
+
+    async def run():
+        service = MusicService(SimpleNamespace(
+            music_download_dir="./data/music",
+            shruthi_api_url="https://api.shrutibots.in",
+            shruthi_api_key=None,
+        ))
+        chat_id = -100123
+        station = {"url": "https://radio.example/live.m3u8", "name": "Test Radio"}
+        service.current_radio[chat_id] = station
+        service.playing.add(chat_id)
+
+        async def fake_play_next(target_chat):
+            service.playing.add(target_chat)
+            service.current_songs[target_chat] = service.queues[target_chat][0]
+
+        service.play_next = fake_play_next
+        await service.enqueue(chat_id, {
+            "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "title": "Requested song",
+            "duration": "3:00",
+        })
+        assert service.radio_return[chat_id] == station
+        assert chat_id not in service.current_radio
+        assert service.current_songs[chat_id]["title"] == "Requested song"
+
+        played = []
+
+        class FakeMediaStream:
+            def __init__(self, url, **kwargs):
+                self.url = url
+                self.kwargs = kwargs
+
+        async def play(target_chat, stream):
+            played.append((target_chat, stream.url))
+
+        import garuda.plugins.music.service as module
+        original = module.MediaStream
+        module.MediaStream = FakeMediaStream
+        try:
+            service.calls = SimpleNamespace(play=play)
+            await service._resume_radio(chat_id)
+        finally:
+            module.MediaStream = original
+
+        assert played == [(chat_id, station["url"])]
+        assert service.current_radio[chat_id] == station
+        assert chat_id not in service.radio_return
+
+    asyncio.run(run())
+
+
+def test_empty_queue_exit_leaves_voice_chat_after_configured_timeout():
+    import asyncio
+    from types import SimpleNamespace
+
+    async def run():
+        service = MusicService(SimpleNamespace(
+            music_download_dir="./data/music",
+            shruthi_api_url="https://api.shrutibots.in",
+            shruthi_api_key=None,
+            music_empty_queue_timeout=0,
+        ))
+        left = []
+
+        async def leave_call(chat_id):
+            left.append(chat_id)
+
+        service.calls = SimpleNamespace(leave_call=leave_call)
+        service._schedule_empty_queue_exit(-100123)
+        await asyncio.sleep(0.05)
+        assert left == [-100123]
+
+    asyncio.run(run())
+
+
+def test_player_message_is_edited_with_controls_and_queue():
+    import asyncio
+    from types import SimpleNamespace
+
+    async def run():
+        service = MusicService(SimpleNamespace(music_download_dir="./data/music", shruthi_api_url="https://api.shrutibots.in", shruthi_api_key=None))
+        message = SimpleNamespace()
+        message.edits = []
+
+        async def edit_text(text, reply_markup=None):
+            message.edits.append((text, reply_markup))
+
+        message.edit_text = edit_text
+        service.player_messages[-100123] = message
+        service.current_songs[-100123] = {
+            "title": "Current song",
+            "duration": "3:30",
+            "requester": "GARUDA user",
+        }
+        service.queues[-100123] = [
+            service.current_songs[-100123],
+            {"title": "Next song", "duration": "2:00"},
+        ]
+        service._play_started_at[-100123] = 1.0
+        await service._update_player(-100123)
+
+        assert len(message.edits) == 1
+        text, keyboard = message.edits[0]
+        assert "Current song" in text
+        assert "Next song" in text
+        assert "GARUDA user" in text
+        callbacks = [
+            button.callback_data
+            for row in keyboard.inline_keyboard
+            for button in row
+        ]
+        assert callbacks == [
+            "music:play:-100123",
+            "music:pause:-100123",
+            "music:resume:-100123",
+            "music:skip:-100123",
+            "music:stop:-100123",
+            "music:video:-100123",
+        ]
+
+    asyncio.run(run())
+
+
+def test_player_video_button_toggles_audio_to_video_and_back():
+    import asyncio
+    from types import SimpleNamespace
+
+    async def run():
+        service = MusicService(SimpleNamespace(music_download_dir="./data/music", shruthi_api_url="https://api.shrutibots.in", shruthi_api_key=None))
+        song = {"title": "Current song", "url": "https://youtube.com/watch?v=dQw4w9WgXcQ", "video": False}
+        service.current_songs[-100123] = song
+        played = []
+        service.calls = SimpleNamespace(
+            play=lambda chat_id, stream: asyncio.sleep(0, result=played.append((chat_id, stream))),
+            pause=lambda chat_id: asyncio.sleep(0),
+            resume=lambda chat_id: asyncio.sleep(0),
+        )
+        service.resolve = lambda item: asyncio.sleep(0, result="/tmp/" + ("video" if item["video"] else "audio") + ".mp4")
+        service._build_stream = lambda path, item: ("video" if item["video"] else "audio", path)
+        first_mode = await service.toggle_current_media_mode(-100123)
+        assert first_mode == "video"
+        assert song["video"] is True
+        assert song["file_path"] == "/tmp/video.mp4"
+
+        second_mode = await service.toggle_current_media_mode(-100123)
+        assert second_mode == "audio"
+        assert song["video"] is False
+        assert song["file_path"] == "/tmp/audio.mp4"
+        assert [stream[1] for _, stream in played] == [
+            ("video", "/tmp/video.mp4"),
+            ("audio", "/tmp/audio.mp4"),
+        ]
+
+    asyncio.run(run())
+
+
+def test_radio_catalog_includes_vc_radio_presets():
+    from garuda.plugins.music.radio import RADIO_STATIONS
+
+    assert RADIO_STATIONS["club_fm"]["name"] == "94.3 Club FM"
+    assert RADIO_STATIONS["nammude_radio"]["name"] == "Nammude Radio"
+    assert RADIO_STATIONS["ente_radio"]["url"].startswith("https://")
+    assert RADIO_STATIONS["akasavani_101_9"]["url"].startswith("https://")
+
+
+def test_custom_radio_station_add_and_lookup_persistently(tmp_path, monkeypatch):
+    import asyncio
+    import aiosqlite
+    from types import SimpleNamespace
+    from garuda.plugins.music.handlers import _custom_radio_stations, _find_radio_station
+    from garuda.database import Database
+
+    async def run():
+        database_path = str(tmp_path / "garuda.sqlite3")
+        await Database(database_path).initialize()
+        service = MusicService(SimpleNamespace(
+            music_download_dir=str(tmp_path / "music"),
+            shruthi_api_url="https://api.shrutibots.in",
+            shruthi_api_key=None,
+            database_path=database_path,
+        ))
+        import garuda.plugins.music.handlers as handlers
+        monkeypatch.setattr(handlers, "_service", lambda: service)
+        async with aiosqlite.connect(database_path) as db:
+            await db.execute(
+                "INSERT INTO music_radio_stations(name, url, added_by) VALUES (?, ?, ?)",
+                ("Test Kerala FM", "https://radio.example/live.mp3", 123),
+            )
+            await db.commit()
+        stations = await _custom_radio_stations()
+        assert len(stations) == 1
+        assert stations[0]["name"] == "Test Kerala FM"
+        assert (await _find_radio_station(stations[0]["id"]))["url"] == "https://radio.example/live.mp3"
+        assert (await _find_radio_station("test kerala fm"))["name"] == "Test Kerala FM"
+
+    asyncio.run(run())
+
+
+def test_custom_radio_station_lookup_accepts_valid_stream_url():
+    import asyncio
+    from types import SimpleNamespace
+    import garuda.plugins.music.handlers as handlers
+
+    async def run():
+        service = MusicService(SimpleNamespace(
+            music_download_dir="./data/music",
+            shruthi_api_url="https://api.shrutibots.in",
+            shruthi_api_key=None,
+            database_path=":memory:",
+        ))
+        original = handlers._service
+        handlers._service = lambda: service
+        try:
+            station = await handlers._find_radio_station("https://example.org/live.mp3")
+        finally:
+            handlers._service = original
+        assert station == {"name": "Custom stream", "url": "https://example.org/live.mp3"}
+
+    asyncio.run(run())
+
+
+
+def test_live_stream_builder_switches_between_video_and_audio_modes():
+    import garuda.plugins.music.service as music_service_module
+
+    created = []
+
+    class FakeMediaStream:
+        class Flags:
+            IGNORE = "ignore"
+
+        def __init__(self, url, **kwargs):
+            created.append((url, kwargs))
+
+    original = music_service_module.MediaStream
+    music_service_module.MediaStream = FakeMediaStream
+    try:
+        MusicService._build_live_stream("https://example.com/live.m3u8", "video")
+        MusicService._build_live_stream("https://example.com/live.m3u8", "audio")
+    finally:
+        music_service_module.MediaStream = original
+
+    assert created[0][0] == "https://example.com/live.m3u8"
+    assert created[0][1]["video_parameters"] is music_service_module.VideoQuality.HD_720p
+    assert created[1][1]["video_flags"] == "ignore"
+    assert created[1][1]["audio_parameters"] is music_service_module.AudioQuality.HIGH
+
+
+def test_live_stream_resolver_accepts_direct_video_and_audio_urls():
+    import asyncio
+    from types import SimpleNamespace
+
+    async def run():
+        settings = SimpleNamespace(
+            music_download_dir="./data/music",
+            shruthi_api_url="https://api.shrutibots.in",
+            shruthi_api_key=None,
+        )
+        service = MusicService(settings)
+        video = await service.resolve_live_stream("https://cdn.example.com/live.m3u8")
+        audio = await service.resolve_live_stream("https://cdn.example.com/live.mp3")
+        assert video["has_video"] is True
+        assert audio["has_video"] is False
+        assert video["url"].endswith("live.m3u8")
+        assert audio["url"].endswith("live.mp3")
 
     asyncio.run(run())

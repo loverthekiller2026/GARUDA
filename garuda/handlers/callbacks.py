@@ -7,6 +7,10 @@ from .command_catalog import (
     build_plugin_help_text,
     build_plugin_detail,
     build_plugin_back_keyboard,
+    build_music_menu_text,
+    build_music_menu_keyboard,
+    build_music_category,
+    build_music_category_keyboard,
 )
 
 router = Router(name="start_callbacks")
@@ -91,12 +95,28 @@ async def plugin_help_callback(callback: CallbackQuery) -> None:
         await callback.answer()
         return
     if len(action) == 3 and action[1] == "plugin":
+        if action[2] == "music":
+            await _edit_help_message(
+                callback.message, build_music_menu_text(), build_music_menu_keyboard()
+            )
+            await callback.answer()
+            return
         detail = build_plugin_detail(action[2])
         if detail is None:
             await callback.answer("Unknown plugin.", show_alert=True)
             return
         await _edit_help_message(
             callback.message, detail, build_plugin_back_keyboard()
+        )
+        await callback.answer()
+        return
+    if len(action) == 3 and action[1] == "music":
+        detail = build_music_category(action[2])
+        if detail is None:
+            await callback.answer("Unknown music section.", show_alert=True)
+            return
+        await _edit_help_message(
+            callback.message, detail, build_music_category_keyboard()
         )
         await callback.answer()
         return

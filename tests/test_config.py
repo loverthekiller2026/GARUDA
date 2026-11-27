@@ -57,3 +57,14 @@ def test_support_links_are_loaded_from_environment(monkeypatch):
     settings = Settings(_env_file=None, bot_token="x" * 30)
     assert settings.support_group_url == "https://t.me/garuda_support"
     assert settings.support_channel_url == "https://t.me/garuda_updates"
+
+def test_music_empty_queue_timeout_defaults_to_sixty_seconds(monkeypatch):
+    monkeypatch.delenv("MUSIC_EMPTY_QUEUE_TIMEOUT", raising=False)
+    settings = Settings(_env_file=None, bot_token="x" * 30)
+    assert settings.music_empty_queue_timeout == 60
+
+
+def test_music_empty_queue_timeout_is_configurable(monkeypatch):
+    monkeypatch.setenv("MUSIC_EMPTY_QUEUE_TIMEOUT", "90")
+    settings = Settings(_env_file=None, bot_token="x" * 30)
+    assert settings.music_empty_queue_timeout == 90
