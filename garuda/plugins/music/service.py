@@ -76,12 +76,14 @@ class MusicService:
         log.info("GARUDA Music assistant and PyTgCalls started.")
 
     async def stop(self) -> None:
-        tasks = list(self._prefetch_tasks.values())
+        tasks = list(self._prefetch_tasks.values()) + list(self._player_tasks.values()) + list(self._empty_queue_tasks.values())
         for task in tasks:
             task.cancel()
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
         self._prefetch_tasks.clear()
+        self._player_tasks.clear()
+        self._empty_queue_tasks.clear()
         if self.calls:
             # PyTgCalls 2.x has no global stop() method. Leave each active
             # voice chat, then stop its underlying MTProto client below.
@@ -646,15 +648,30 @@ class MusicService:
             raise RuntimeError("No current song is available to switch to video.")
         if song.get("video"):
             raise RuntimeError("This track is already playing in video mode.")
-        self._ignore_stream_end_until[chat_id] = time.monotonic() + 3.0
+        was_paused = chat_id in self._paused_at
+        if not was_paused:
+            await self.calls.pause(chat_id)
+            self._paused_at[chat_id] = time.monotonic()
         video_song = dict(song)
         video_song["video"] = True
-        media_path = await self.resolve(video_song)
-        await self.calls.play(chat_id, self._build_stream(media_path, video_song))
+        try:
+            media_path = await self.resolve(video_song)
+            self._ignore_stream_end_until[chat_id] = time.monotonic() + 3.0
+            await self.calls.play(chat_id, self._build_stream(media_path, video_song))
+        except Exception:
+            if not was_paused:
+                try:
+                    await self.calls.resume(chat_id)
+                except Exception:
+                    log.exception("Could not resume audio after video switch failed in %s", chat_id)
+                self._paused_at.pop(chat_id, None)
+                self._play_started_at[chat_id] = time.monotonic()
+            raise
         song["video"] = True
         song["file_path"] = media_path
         self._play_started_at[chat_id] = time.monotonic()
         self._position_offset[chat_id] = 0.0
+        self._paused_at.pop(chat_id, None)
         await self._update_player(chat_id)
 
     async def attach_player_message(self, chat_id: int, message: Any) -> None:
