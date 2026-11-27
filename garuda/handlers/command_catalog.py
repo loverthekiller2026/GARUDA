@@ -72,3 +72,59 @@ def build_plugin_back_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="⬅️ Back to all plugins", callback_data="help:home")]
     ])
+
+
+MUSIC_HELP_SECTIONS: dict[str, tuple[str, str]] = {
+    "music": (
+        "🎵 <b>MUSIC COMMANDS</b>\\n━━━━━━━━━━━━━━━━━━━━\\n"
+        "<code>/play</code> · <code>/pause</code> · <code>/resume</code> · <code>/skip</code> · <code>/stop</code>\\n"
+        "<code>/queue</code> · <code>/download</code> · <code>/karaoke</code>",
+        "Search and play audio, control playback and manage the queue. Group playback controls are restricted to admins."
+    ),
+    "video": (
+        "🎬 <b>VIDEO COMMANDS</b>\\n━━━━━━━━━━━━━━━━━━━━\\n"
+        "<code>/stream</code> · <code>/vsong</code> · <code>/gplay</code>",
+        "Play or stream video in the Telegram voice chat."
+    ),
+    "radio": (
+        "📻 <b>RADIO COMMANDS</b>\\n━━━━━━━━━━━━━━━━━━━━\\n"
+        "<code>/stations</code> · <code>/addstation Name | URL</code>\\n"
+        "<code>/radio 1</code> · <code>/radio Station Name</code> · <code>/radio URL</code>\\n"
+        "<code>/nowplaying</code> · <code>/stopradio</code>",
+        "Browse available stations, add a custom HTTP(S) stream and control radio playback."
+    ),
+}
+
+
+def build_music_menu_text() -> str:
+    return (
+        "🎵 <b>MUSIC PLUGIN</b>\\n"
+        "━━━━━━━━━━━━━━━━━━━━\\n"
+        "Choose a section to view its commands."
+    )
+
+
+def build_music_menu_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(text="🎵 Music", callback_data="help:music:music"),
+            InlineKeyboardButton(text="🎬 Video", callback_data="help:music:video"),
+            InlineKeyboardButton(text="📻 Radio", callback_data="help:music:radio"),
+        ],
+        [InlineKeyboardButton(text="⬅️ Back to all plugins", callback_data="help:home")],
+    ])
+
+
+def build_music_category(slug: str) -> str | None:
+    section = MUSIC_HELP_SECTIONS.get(slug)
+    if section is None:
+        return None
+    commands, description = section
+    return f"{commands}\\n\\n{description}"
+
+
+def build_music_category_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="⬅️ Back to Music sections", callback_data="help:plugin:music")],
+        [InlineKeyboardButton(text="⬅️ Back to all plugins", callback_data="help:home")],
+    ])
