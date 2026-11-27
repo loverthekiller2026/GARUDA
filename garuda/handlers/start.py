@@ -1,3 +1,5 @@
+import logging
+
 from aiogram import Router
 from aiogram.dispatcher.event.bases import UNHANDLED
 from aiogram.exceptions import TelegramAPIError
@@ -62,4 +64,11 @@ async def send_start_ui(message: Message, image_url: str | None = None) -> None:
 async def start_handler(message: Message) -> None:
     if message.chat.type != "private":
         return UNHANDLED
+    user = message.from_user
+    if user:
+        actor = user.full_name or str(user.id)
+        username = f" (@{user.username})" if user.username else ""
+        logging.getLogger("garuda.activity").info(
+            "🚀 BOT STARTED | User: %s%s | ID: %s", actor, username, user.id
+        )
     await send_start_ui(message, Settings().start_image_url)
