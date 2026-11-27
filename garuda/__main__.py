@@ -32,8 +32,6 @@ from .plugins.inactive_members import router as inactive_members_router, Inactiv
 from .plugins.inactive_members import handlers as inactive_members_handlers
 from .plugins.chatbot import router as chatbot_router, ChatbotService
 from .plugins.chatbot import handlers as chatbot_handlers
-from .plugins.news_feeds import router as news_feeds_router, NewsFeedService
-from .plugins.news_feeds import handlers as news_feeds_handlers
 from .plugins.group_intelligence import router as group_intelligence_router
 from .plugins.group_intelligence import handlers as group_intelligence_handlers
 from .plugins.anti_fraud import router as anti_fraud_router, FraudDetector
@@ -77,7 +75,6 @@ async def main() -> None:
     dispatcher.include_router(help_desk_router)
     dispatcher.include_router(inactive_members_router)
     dispatcher.include_router(chatbot_router)
-    dispatcher.include_router(news_feeds_router)
     dispatcher.include_router(group_intelligence_router)
     dispatcher.include_router(anti_fraud_router)
     dispatcher.include_router(global_bans_router)
@@ -97,8 +94,6 @@ async def main() -> None:
     inactive_members_handlers.database_path = settings.database_path
     inactive_members_handlers.inactive_service = inactive_service
     chatbot_handlers.chatbot_service = ChatbotService(settings, settings.database_path)
-    news_service = NewsFeedService(bot, settings.database_path)
-    news_feeds_handlers.news_service = news_service
     group_intelligence_handlers.database_path = settings.database_path
     anti_fraud_handlers.database_path = settings.database_path
     anti_fraud_handlers.fraud_detector = FraudDetector(settings)
@@ -115,12 +110,10 @@ async def main() -> None:
             logging.exception("Music/MTProto client startup failed; bot polling will continue.")
         await vc_guard_service.start()
         await inactive_service.start()
-        await news_service.start()
         await sm_feed_service.start()
 
     async def on_shutdown() -> None:
         await sm_feed_service.stop()
-        await news_service.stop()
         await inactive_service.stop()
         await vc_guard_service.stop()
         await music_runtime.music_service.stop()
