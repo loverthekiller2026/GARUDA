@@ -7,7 +7,7 @@ from ..config import Settings
 # slug, button title, commands, explanation
 COMMAND_CATALOG: tuple[tuple[str, str, str, str], ...] = (
     ("management", "🛡 Management", "/ban · /unban · /mute · /unmute · /kick · /purge\n/promote · /demote · /warn · /warnings · /resetwarns\n/gban · /ungban · /gbanlist", "Group moderation. Admin, SUDO or hardcoded Power User access is required for eligible commands. Promotion/demotion remains restricted to group admins and hardcoded Power Users."),
-    ("music", "🎵 Music", "/play · /vplay · /gplay · /pause · /resume · /skip · /stop\n/queue · /download · /karaoke · /stations · /radio\n/addstation · /nowplaying · /stopradio", "Search and play music, manage the voice-chat queue, download audio, and use built-in or custom radio stations. Playback controls in groups are restricted to admins."),
+    ("music", "🎵 Music", "Music · Video · Radio", "Open the Music, Video or Radio command section."),
     ("vc", "🔊 VC Management", "/vcguard on|off|status\n/vcguard action warn|ban", "Configure voice-chat participant protection and choose whether violators receive a warning or ban."),
     ("spam", "🧹 Spam Words", "/spamfilter on|off|status\n/addbadword WORD · /delbadword WORD · /badwords", "Enable the group word filter and manage its blocked-word list."),
     ("welcome", "👋 Welcome &amp; Goodbye", "/setwelcome TEXT · /setgoodbye TEXT\n/welcome on|off|status · /goodbye on|off|status", "Customize automatic welcome and goodbye messages."),
@@ -76,20 +76,20 @@ def build_plugin_back_keyboard() -> InlineKeyboardMarkup:
 
 MUSIC_HELP_SECTIONS: dict[str, tuple[str, str]] = {
     "music": (
-        "🎵 <b>MUSIC COMMANDS</b>\\n━━━━━━━━━━━━━━━━━━━━\\n"
-        "<code>/play</code> · <code>/pause</code> · <code>/resume</code> · <code>/skip</code> · <code>/stop</code>\\n"
+        "🎵 <b>MUSIC COMMANDS</b>\n━━━━━━━━━━━━━━━━━━━━\n"
+        "<code>/play</code> · <code>/pause</code> · <code>/resume</code> · <code>/skip</code> · <code>/stop</code>\n"
         "<code>/queue</code> · <code>/download</code> · <code>/karaoke</code>",
         "Search and play audio, control playback and manage the queue. Group playback controls are restricted to admins."
     ),
     "video": (
-        "🎬 <b>VIDEO COMMANDS</b>\\n━━━━━━━━━━━━━━━━━━━━\\n"
+        "🎬 <b>VIDEO COMMANDS</b>\n━━━━━━━━━━━━━━━━━━━━\n"
         "<code>/stream</code> · <code>/vsong</code> · <code>/gplay</code>",
         "Play or stream video in the Telegram voice chat."
     ),
     "radio": (
-        "📻 <b>RADIO COMMANDS</b>\\n━━━━━━━━━━━━━━━━━━━━\\n"
-        "<code>/stations</code> · <code>/addstation Name | URL</code>\\n"
-        "<code>/radio 1</code> · <code>/radio Station Name</code> · <code>/radio URL</code>\\n"
+        "📻 <b>RADIO COMMANDS</b>\n━━━━━━━━━━━━━━━━━━━━\n"
+        "<code>/stations</code> · <code>/addstation Name | URL</code>\n"
+        "<code>/radio 1</code> · <code>/radio Station Name</code> · <code>/radio URL</code>\n"
         "<code>/nowplaying</code> · <code>/stopradio</code>",
         "Browse available stations, add a custom HTTP(S) stream and control radio playback."
     ),
@@ -98,8 +98,8 @@ MUSIC_HELP_SECTIONS: dict[str, tuple[str, str]] = {
 
 def build_music_menu_text() -> str:
     return (
-        "🎵 <b>MUSIC PLUGIN</b>\\n"
-        "━━━━━━━━━━━━━━━━━━━━\\n"
+        "🎵 <b>MUSIC PLUGIN</b>\n"
+        "━━━━━━━━━━━━━━━━━━━━\n"
         "Choose a section to view its commands."
     )
 
@@ -120,7 +120,7 @@ def build_music_category(slug: str) -> str | None:
     if section is None:
         return None
     commands, description = section
-    return f"{commands}\\n\\n{description}"
+    return f"{commands}\n\n{description}"
 
 
 def build_music_category_keyboard() -> InlineKeyboardMarkup:
