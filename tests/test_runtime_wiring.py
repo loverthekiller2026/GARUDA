@@ -20,7 +20,6 @@ def test_runtime_imports_all_plugin_routers():
     assert runtime.chatbot_router.name == "chatbot"
     assert runtime.sm_feed_router.name == "sm_feed"
     assert runtime.spam_words_router.name == "spam_words"
-    assert runtime.news_feeds_router.name == "news_feeds"
     assert runtime.inactive_members_router.name == "inactive_members"
     assert runtime.games_router.name == "games"
     assert runtime.welcome_goodbye_router.name == "welcome_goodbye"
@@ -52,7 +51,7 @@ def test_database_initializes_all_plugin_tables(tmp_path):
 
         expected = {
             "groups", "user_warnings", "global_bans", "global_ban_applied", "fraud_events",
-            "news_feeds", "chatbot_messages", "member_activity",
+            "chatbot_messages", "member_activity",
             "help_tickets", "help_ticket_messages", "smart_polls",
             "smart_poll_results", "blocked_words", "game_sessions",
             "sm_feed_sources", "plugin_settings", "group_daily_stats",
