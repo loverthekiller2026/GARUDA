@@ -78,8 +78,8 @@ MUSIC_HELP_SECTIONS: dict[str, tuple[str, str]] = {
     "music": (
         "🎵 <b>MUSIC COMMANDS</b>\n━━━━━━━━━━━━━━━━━━━━\n"
         "<code>/play</code> · <code>/pause</code> · <code>/resume</code> · <code>/skip</code> · <code>/stop</code>\n"
-        "<code>/queue</code> · <code>/download</code> · <code>/karaoke</code>",
-        "Search and play audio, control playback and manage the queue. Group playback controls are restricted to admins."
+        "<code>/queue</code> · <code>/download</code> · <code>/karaoke</code>\n<code>/remote enable</code> (group) · <code>/remote</code> (PM)",
+        "Search and play audio, control playback and manage the queue. Group playback controls are restricted to admins. For PM remote control, an admin first runs <code>/remote enable</code> in the group; then use <code>/remote</code> in PM and send <code>/play song name</code>."
     ),
     "video": (
         "🎬 <b>VIDEO COMMANDS</b>\n━━━━━━━━━━━━━━━━━━━━\n"
