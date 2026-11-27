@@ -99,8 +99,8 @@ async def stream_command(message: Message) -> None:
     source_url = (message.text or "").partition(" ")[2].strip()
     if not source_url:
         await message.reply(
-            "📡 <b>Live Stream</b>\\n"
-            "ഉപയോഗം: <code>/stream https://live-stream-url</code>\\n"
+            "📡 <b>Live Stream</b>\n"
+            "ഉപയോഗം: <code>/stream https://live-stream-url</code>\n"
             "YouTube Live page അല്ലെങ്കിൽ direct HLS/MP4 stream URL നൽകാം."
         )
         return
