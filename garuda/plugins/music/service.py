@@ -619,7 +619,8 @@ class MusicService:
         except asyncio.CancelledError:
             raise
         finally:
-            self._empty_queue_tasks.pop(chat_id, None)
+            if self._empty_queue_tasks.get(chat_id) is asyncio.current_task():
+                self._empty_queue_tasks.pop(chat_id, None)
 
     async def _resume_radio(self, chat_id: int) -> None:
         radio = self.radio_return.pop(chat_id, None)
