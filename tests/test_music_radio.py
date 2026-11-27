@@ -545,7 +545,11 @@ def test_video_button_switches_current_audio_to_video_stream():
         service = MusicService(SimpleNamespace(music_download_dir="./data/music", shruthi_api_url="https://api.shrutibots.in", shruthi_api_key=None))
         song = {"title": "Current song", "url": "https://youtube.com/watch?v=dQw4w9WgXcQ"}
         service.current_songs[-100123] = song
-        service.calls = SimpleNamespace(play=lambda chat_id, stream: asyncio.sleep(0))
+        service.calls = SimpleNamespace(
+            play=lambda chat_id, stream: asyncio.sleep(0),
+            pause=lambda chat_id: asyncio.sleep(0),
+            resume=lambda chat_id: asyncio.sleep(0),
+        )
         service.resolve = lambda item: asyncio.sleep(0, result="/tmp/current.mp4")
         service._build_stream = lambda path, item: ("video", path, item["video"])
         await service.switch_current_to_video(-100123)
