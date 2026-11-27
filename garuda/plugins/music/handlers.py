@@ -4,11 +4,11 @@ import html
 import logging
 import os
 
-from aiogram import Router
+from aiogram import F, Router
 from aiogram.enums import ChatMemberStatus
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command
-from aiogram.types import FSInputFile, Message
+from aiogram.types import CallbackQuery, FSInputFile, Message
 
 from . import service as music_runtime
 from .radio import RADIO_STATIONS
@@ -74,23 +74,56 @@ async def play_command(message: Message) -> None:
             # reaches the head of the queue, not when it is merely enqueued.
             service.bot = message.bot
             song["reply_to_message_id"] = message.message_id
-        count = await service.enqueue(message.chat.id, song)
-        playback_type = (
-            "🎞️ Group video + Voice Chat audio"
-            if song["group_video"]
-            else "🎬 Video in Voice Chat"
-            if song["video"]
-            else "🎧 Audio in Voice Chat"
-        )
-        await status.edit_text(
-            f"🎵 <b>{html.escape(song['title'])}</b>\n"
-            f"⏱ {html.escape(str(song['duration']))}\n"
-            f"📥 Queue position: {count}\n"
-            f"{playback_type}"
-        )
+        service.bot = message.bot
+        await service.enqueue(message.chat.id, song)
+        if message.chat.id not in service.player_messages:
+            await service.attach_player_message(message.chat.id, status)
+        else:
+            await status.delete()
+            await service._update_player(message.chat.id)
     except Exception as exc:
         log.exception("Music play request failed")
         await _edit_status_or_reply(status, message, f"❌ Play request പരാജയപ്പെട്ടു: <code>{html.escape(str(exc)[:250])}</code>")
+
+
+
+@router.callback_query(F.data.startswith("music:"))
+async def music_player_callback(callback: CallbackQuery) -> None:
+    if not callback.message or not callback.data:
+        await callback.answer("Player message unavailable.", show_alert=True)
+        return
+    try:
+        _, action, raw_chat_id = callback.data.split(":", 2)
+        chat_id = int(raw_chat_id)
+    except (ValueError, TypeError):
+        await callback.answer("Invalid player action.", show_alert=True)
+        return
+    if callback.message.chat.id != chat_id or not callback.from_user:
+        await callback.answer("This player belongs to another chat.", show_alert=True)
+        return
+    try:
+        member = await callback.bot.get_chat_member(chat_id, callback.from_user.id)
+        if member.status not in {ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.CREATOR}:
+            await callback.answer("Group admins only.", show_alert=True)
+            return
+        service = _service()
+        if action in {"play", "resume"}:
+            await service.resume(chat_id)
+            await callback.answer("Playback resumed.")
+        elif action == "pause":
+            await service.pause(chat_id)
+            await callback.answer("Playback paused.")
+        elif action == "stop":
+            await service.stop_chat(chat_id)
+            await callback.answer("Playback stopped.")
+        elif action == "video":
+            await service.switch_current_to_video(chat_id)
+            await callback.answer("Switched to video in the voice chat.")
+        else:
+            await callback.answer("Unknown player action.", show_alert=True)
+    except Exception as exc:
+        log.exception("Music player button failed")
+        await callback.answer(str(exc)[:180], show_alert=True)
 
 
 @router.message(Command("pause"))
