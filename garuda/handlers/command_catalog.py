@@ -17,7 +17,7 @@ COMMAND_CATALOG: tuple[tuple[str, str, str, str], ...] = (
     ("antifraud", "🕵️ AI Anti-Fraud", "/antifraud on|off|status\n/antifraud action warn|delete\n/trustdomain add DOMAIN\n/trustdomain remove DOMAIN · /trustdomain list", "Detect suspicious links and scam attempts. Supported actions are warn and delete."),
     ("games", "🎮 Games", "/games · /chess · /ludo · /uno · /cards", "Start interactive multiplayer games. Blackjack is available through /cards."),
     ("smfeed", "📡 SM Feed", "/smfeed", "Manage connected social-media feed publishing."),
-    ("sudo", "⭐ SUDO Management", "/addsudo USER_ID · /delsudo USER_ID\n/sudolist · /sudoinfo USER_ID", "Only hardcoded Power Users can add, remove, list or inspect dynamic SUDO users."),
+    ("sudo", "⭐ SUDO Management", "/addsudo USER_ID · /delsudo USER_ID\n/sudolist · /sudoinfo USER_ID", "Only hardcoded Power Users can add, remove, list or inspect dynamic SUDO users."),\n    ("crossmatch", "🔎 Cross-Group Matching", "/crossmatch https://t.me/public_group (Bot Owner DM only)\n/crossmatch tracking on|off (group admins)", "Compare users observed in the configured home group and another opted-in group. Detailed matches are sent to LOG_GROUP_ID; this is not a full member-list scan."),
     ("general", "⚙️ General & Owner", "/start · /help · /commands · /about · /ping\n/restart · /redeploy (bot owner only)", "Basic bot commands. Railway restart and redeploy are available only to the configured bot owner."),
 )
 
