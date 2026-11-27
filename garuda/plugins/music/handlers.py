@@ -107,7 +107,10 @@ async def music_player_callback(callback: CallbackQuery) -> None:
             await callback.answer("Group admins only.", show_alert=True)
             return
         service = _service()
-        if action in {"play", "resume"}:
+        if action == "play":
+            await service.restart_current(chat_id)
+            await callback.answer("Track restarted.")
+        elif action == "resume":
             await service.resume(chat_id)
             await callback.answer("Playback resumed.")
         elif action == "pause":
