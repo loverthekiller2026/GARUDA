@@ -11,6 +11,19 @@ from .command_catalog import (
 
 router = Router(name="start_callbacks")
 
+async def _edit_help_message(message, text: str, reply_markup) -> None:
+    # Dashboard/help may be a photo with a caption; plugin details can exceed
+    # Telegram's caption limit, so replace that photo with a normal text message.
+    if message.photo:
+        if len(text) <= 1024:
+            await message.edit_caption(caption=text, reply_markup=reply_markup)
+        else:
+            await message.delete()
+            await message.answer(text, reply_markup=reply_markup, disable_web_page_preview=True)
+    else:
+        await message.edit_text(text, reply_markup=reply_markup, disable_web_page_preview=True)
+
+
 BACK = InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text="⬅️ Back to GARUDA dashboard", callback_data="start:home")]
 ])
@@ -72,10 +85,8 @@ async def plugin_help_callback(callback: CallbackQuery) -> None:
         return
     action = callback.data.split(":", 2)
     if len(action) == 2 and action[1] == "home":
-        await callback.message.edit_text(
-            build_plugin_help_text(),
-            reply_markup=build_plugin_help_keyboard(),
-            disable_web_page_preview=True,
+        await _edit_help_message(
+            callback.message, build_plugin_help_text(), build_plugin_help_keyboard()
         )
         await callback.answer()
         return
@@ -84,10 +95,8 @@ async def plugin_help_callback(callback: CallbackQuery) -> None:
         if detail is None:
             await callback.answer("Unknown plugin.", show_alert=True)
             return
-        await callback.message.edit_text(
-            detail,
-            reply_markup=build_plugin_back_keyboard(),
-            disable_web_page_preview=True,
+        await _edit_help_message(
+            callback.message, detail, build_plugin_back_keyboard()
         )
         await callback.answer()
         return
@@ -101,17 +110,13 @@ async def start_menu_callback(callback: CallbackQuery) -> None:
     if not callback.message:
         return
     if section == "home":
-        await callback.message.edit_text(build_start_text(), reply_markup=build_start_keyboard())
+        await _edit_help_message(callback.message, build_start_text(), build_start_keyboard())
         return
     if section == "help":
-        await callback.message.edit_text(
-            build_plugin_help_text(),
-            reply_markup=build_plugin_help_keyboard(),
-            disable_web_page_preview=True,
+        await _edit_help_message(
+            callback.message, build_plugin_help_text(), build_plugin_help_keyboard()
         )
         return
-    await callback.message.edit_text(
-        SECTIONS.get(section, "Unknown section."),
-        reply_markup=BACK,
-        disable_web_page_preview=True,
+    await _edit_help_message(
+        callback.message, SECTIONS.get(section, "Unknown section."), BACK
     )
