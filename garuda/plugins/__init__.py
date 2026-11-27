@@ -1,6 +1,6 @@
 from .base import Plugin, PluginInfo
 
-# Product scope: all 14 user-approved plugins. Registry entries are intentionally
+# Product scope: all 13 user-approved plugins. Registry entries are intentionally
 # not advertised as implemented until their handlers and tests are complete.
 PLUGIN_CATALOG = (
     PluginInfo("management", "Management", "Ban, unban, mute, unmute, kick, gban, purge, promote and demote."),
@@ -9,7 +9,6 @@ PLUGIN_CATALOG = (
     PluginInfo("chatbot", "Multilingual Chat Bot", "Malayalam, English, Tamil and Hindi conversations."),
     PluginInfo("sm_feed", "SM FEED", "Post new uploads from connected social accounts."),
     PluginInfo("spam_words", "Spam Words", "Detect and remove abusive or unwanted words."),
-    PluginInfo("news_feeds", "News Feeds", "Current affairs with Kerala Malayalam priority."),
     PluginInfo("inactive_members", "Inactive Members Warning", "Warn members after more than seven days without messages."),
     PluginInfo("games", "Games", "Chess, Ludo, UNO and playing cards."),
     PluginInfo("welcome_goodbye", "Welcome & Goodbye", "Custom join and leave messages."),

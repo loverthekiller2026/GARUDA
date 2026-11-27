@@ -58,7 +58,7 @@ Built and Managed by GPT and Team PANDAVAAS
 </p>
 ## Project status
 
-The repository contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 14 plugins. The Music plugin now includes YouTube search, Shruthi API downloads, voice-chat audio/video playback, queue controls, audio download, FFmpeg-based karaoke approximation, and a Kerala radio station catalogue. Management (including shared group-ban registry), VC Guard, Spam Words, Welcome & Goodbye, Smart Poll, Help Desk, Inactive Members, multilingual Chat Bot, RSS News Feeds, Smart Group Intelligence, and Anti-Fraud have initial implementations. Games now has interactive Chess, Ludo, UNO and Blackjack flows; SM Feed has an official-API-only polling implementation for YouTube, Instagram Professional accounts and Facebook Pages; it requires the corresponding API credentials and account permissions. Do not call the bot production-ready until automated tests, dependency/API checks, and live Telegram voice-chat tests pass.
+The repository contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 13 plugins. The Music plugin now includes YouTube search, Shruthi API downloads, voice-chat audio/video playback, queue controls, audio download, FFmpeg-based karaoke approximation, and a Kerala radio station catalogue. Management (including shared group-ban registry), VC Guard, Spam Words, Welcome & Goodbye, Smart Poll, Help Desk, Inactive Members, multilingual Chat Bot, Smart Group Intelligence, and Anti-Fraud have initial implementations. Games now has interactive Chess, Ludo, UNO and Blackjack flows; SM Feed has an official-API-only polling implementation for YouTube, Instagram Professional accounts and Facebook Pages; it requires the corresponding API credentials and account permissions. Do not call the bot production-ready until automated tests, dependency/API checks, and live Telegram voice-chat tests pass.
 
 ## Stack
 
@@ -75,7 +75,6 @@ The repository contains the application foundation, SQLite initialization, a pri
 4. `chatbot/` — Malayalam, English, Tamil and Hindi chat
 5. `sm_feed/` — connected social-account upload feeds
 6. `spam_words/` — abusive-word filtering and message cleanup
-7. `news_feeds/` — current affairs, Kerala Malayalam priority
 8. `inactive_members/` — warning after more than seven days without messages
 9. `games/` — chess, Ludo, UNO and playing cards
 10. `welcome_goodbye/` — member join/leave messages
@@ -270,18 +269,6 @@ The Chat Bot supports Malayalam, Manglish, English, Tamil, and Hindi through an 
 
 Configure `CHATBOT_API_URL`, `CHATBOT_API_KEY`, and `CHATBOT_MODEL` in Railway Variables. No provider or free quota is bundled; API pricing and limits depend on the provider you choose. The last 20 exchanges per chat are retained in SQLite, so do not use this feature for highly sensitive messages.
 
-
-## News Feeds (Plugin 7)
-
-Group admins can control RSS subscriptions with:
-
-- `/news on` — add the default Malayalam/Kerala RSS sources and enable posting.
-- `/news off` — pause feed posting.
-- `/news add https://.../rss.xml` — add another HTTPS RSS/Atom feed.
-- `/news remove https://.../rss.xml` — remove a subscription.
-- `/news list` — show current subscriptions.
-
-Default sources: [OneIndia Malayalam RSS](https://malayalam.oneindia.com/rss/index.html) and [Janabhoomi RSS feeds](https://janabhoominews.com/rss-feeds). New posts are checked every five minutes; adding a feed records its latest item first, so old headlines are not dumped into the group. Only headline, short excerpt, and source link are posted. External feeds can change format or access rules, so monitor feed errors in Railway logs.
 
 
 ## Smart Group Intelligence (Plugin 11)

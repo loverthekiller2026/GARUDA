@@ -13,7 +13,6 @@ COMMAND_CATALOG: tuple[tuple[str, str, str, str], ...] = (
     ("tickets", "🎫 Help Desk", "/ticket MESSAGE · /mytickets\n/ticketmsg · /ticketreply · /ticketclose\n/ticketsetup (bot owner only)", "Users can open support tickets in the bot's DM. Initial support-group setup is bot-owner-only."),
     ("inactive", "👥 Inactive Members", "/inactive on|off|status · /inactive check", "Configure inactive-member monitoring and run a manual inactivity check."),
     ("chatbot", "🧠 Multilingual Chat Bot", "/chatbot on|off|status · /chatreset", "In private chat, send a message directly. In groups, an admin must enable the chatbot first."),
-    ("news", "🗞 News Feeds", "/news on|off|list\n/news add URL · /news remove URL", "Subscribe the group to RSS feeds and manage feed sources."),
     ("intelligence", "📊 Group Intelligence", "/intelligence on|off|status · /groupstats · /topmembers", "View group activity statistics and member insights."),
     ("antifraud", "🕵️ AI Anti-Fraud", "/antifraud on|off|status\n/antifraud action warn|delete\n/trustdomain add DOMAIN\n/trustdomain remove DOMAIN · /trustdomain list", "Detect suspicious links and scam attempts. Supported actions are warn and delete."),
     ("games", "🎮 Games", "/games · /chess · /ludo · /uno · /cards", "Start interactive multiplayer games. Blackjack is available through /cards."),
