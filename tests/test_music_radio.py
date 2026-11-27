@@ -719,7 +719,7 @@ def test_live_stream_resolver_passes_railway_youtube_cookies_and_cleans_temp_fil
     monkeypatch.setitem(sys.modules, "yt_dlp", types.SimpleNamespace(YoutubeDL=FakeYoutubeDL))
     settings = SimpleNamespace(
         music_download_dir=str(tmp_path / "music"),
-        youtube_cookies "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tCONSENT\tYES+1",
+        youtube_cookies="# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tCONSENT\tYES+1",
     )
     service = MusicService(settings)
 
