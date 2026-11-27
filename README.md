@@ -157,7 +157,9 @@ query parameter names:
 - Audio: `GET {SHRUTHI_API_URL}/download?url={video_id}&type=audio&api_key={key}`
 - Video: `GET {SHRUTHI_API_URL}/download?url={video_id}&type=video&api_key={key}`
 - Voice playback: Pyrogram StringSession + PyTgCalls
-- Commands: `/play`, `/vplay`, `/gplay`, `/download`, `/karaoke`, `/radio`, `/pause`, `/resume`, `/skip`, `/stop`, `/queue`
+- Commands: `/play`, `/vplay`, `/gplay`, `/download`, `/karaoke`, `/radio`, `/stations`, `/addstation Name | URL`, `/nowplaying`, `/stopradio`, `/pause`, `/resume`, `/skip`, `/stop`, `/queue`\n\n- Built-in Kerala radio stations plus the Club FM, Nammude Radio, Ente Radio and Akasavani presets from `Vc-Radio`.
+- Group admins can add custom stations with `/addstation Name | https://stream-url`; stations are stored in SQLite and survive redeploys when the Railway `/data` volume is mounted.
+- `/stations` lists built-in and custom stations; `/radio <id/name/URL>` plays or switches; `/nowplaying` shows the live station; `/stopradio` stops radio without disconnecting the userbot from the voice chat.
 
 Railway variables for this plugin:
 
