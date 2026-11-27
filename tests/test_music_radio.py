@@ -623,3 +623,51 @@ def test_custom_radio_station_lookup_accepts_valid_stream_url():
         assert station == {"name": "Custom stream", "url": "https://example.org/live.mp3"}
 
     asyncio.run(run())
+
+
+
+def test_live_stream_builder_switches_between_video_and_audio_modes():
+    import garuda.plugins.music.service as music_service_module
+
+    created = []
+
+    class FakeMediaStream:
+        class Flags:
+            IGNORE = "ignore"
+
+        def __init__(self, url, **kwargs):
+            created.append((url, kwargs))
+
+    original = music_service_module.MediaStream
+    music_service_module.MediaStream = FakeMediaStream
+    try:
+        MusicService._build_live_stream("https://example.com/live.m3u8", "video")
+        MusicService._build_live_stream("https://example.com/live.m3u8", "audio")
+    finally:
+        music_service_module.MediaStream = original
+
+    assert created[0][0] == "https://example.com/live.m3u8"
+    assert created[0][1]["video_parameters"] is music_service_module.VideoQuality.HD_720p
+    assert created[1][1]["video_flags"] == "ignore"
+    assert created[1][1]["audio_parameters"] is music_service_module.AudioQuality.HIGH
+
+
+def test_live_stream_resolver_accepts_direct_video_and_audio_urls():
+    import asyncio
+    from types import SimpleNamespace
+
+    async def run():
+        settings = SimpleNamespace(
+            music_download_dir="./data/music",
+            shruthi_api_url="https://api.shrutibots.in",
+            shruthi_api_key=None,
+        )
+        service = MusicService(settings)
+        video = await service.resolve_live_stream("https://cdn.example.com/live.m3u8")
+        audio = await service.resolve_live_stream("https://cdn.example.com/live.mp3")
+        assert video["has_video"] is True
+        assert audio["has_video"] is False
+        assert video["url"].endswith("live.m3u8")
+        assert audio["url"].endswith("live.mp3")
+
+    asyncio.run(run())
