@@ -16,6 +16,7 @@ def test_runtime_imports_all_plugin_routers():
     assert runtime.railway_control_router.name == "railway_control"
     assert runtime.management_router.name == "management"
     assert runtime.music_router.name == "music"
+    assert runtime.remote_music_router.name == "remote_music"
     assert runtime.vc_management_router.name == "vc_management"
     assert runtime.chatbot_router.name == "chatbot"
     assert runtime.sm_feed_router.name == "sm_feed"
@@ -54,7 +55,7 @@ def test_database_initializes_all_plugin_tables(tmp_path):
             "chatbot_messages", "member_activity",
             "help_tickets", "help_ticket_messages", "smart_polls",
             "smart_poll_results", "blocked_words", "game_sessions",
-            "sm_feed_sources", "plugin_settings", "group_daily_stats",
+            "sm_feed_sources", "plugin_settings", "group_daily_stats", "remote_control_groups",
         }
         assert expected <= names
 
