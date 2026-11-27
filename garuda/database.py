@@ -69,6 +69,16 @@ CREATE TABLE IF NOT EXISTS chatbot_messages (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_chatbot_history ON chatbot_messages(chat_id, id);
+CREATE TABLE IF NOT EXISTS crossmatch_members (
+  chat_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  first_name TEXT NOT NULL DEFAULT '',
+  last_name TEXT NOT NULL DEFAULT '',
+  username TEXT NOT NULL DEFAULT '',
+  last_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY(chat_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_crossmatch_members_user ON crossmatch_members(user_id);
 CREATE TABLE IF NOT EXISTS member_activity (
   chat_id INTEGER NOT NULL,
   user_id INTEGER NOT NULL,
