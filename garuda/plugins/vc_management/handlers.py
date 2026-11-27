@@ -6,23 +6,15 @@ from aiogram.enums import ChatMemberStatus
 from aiogram.filters import Command
 from aiogram.types import Message
 
+from ..management.permissions import require_moderation_access
+
 router = Router(name="vc_management")
 vc_guard_service = None
 
 
 async def _is_admin(message: Message) -> bool:
-    if message.chat.type not in {"group", "supergroup"} or not message.from_user:
-        await message.reply("⚠️ ഈ command group admin-മാർക്ക് മാത്രം.")
-        return False
-    try:
-        member = await message.bot.get_chat_member(message.chat.id, message.from_user.id)
-    except Exception:
-        await message.reply("❌ Admin permission പരിശോധിക്കാനായില്ല.")
-        return False
-    if member.status not in {ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.CREATOR}:
-        await message.reply("⛔ Group admin ആയിരിക്കണം.")
-        return False
-    return True
+    db_path = getattr(vc_guard_service, "database_path", None)
+    return await require_moderation_access(message, db_path)
 
 
 async def _set_setting(chat_id: int, key: str, value: str) -> None:

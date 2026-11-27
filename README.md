@@ -303,6 +303,33 @@ Only message counts and user IDs are stored; message text is not collected. Trac
 The first pass uses URL/domain heuristics (shorteners, IP-address links, punycode, look-alike brand domains, and scam-style wording). If the optional Chat Bot API variables are configured, an AI review is requested only for messages already flagged by the heuristic pass. This is a risk signal, not a guarantee; keep the default WARN action until it has been tested with real group traffic.
 
 
+### GARUDA Power Users and SUDO access
+
+Three immutable Power User IDs are maintained directly in
+`garuda/plugins/management/permissions.py`. They are source-controlled,
+not Railway variables, and cannot be added or removed through Telegram
+commands. Updating this list requires a source-code change and deployment.
+
+Only these Power Users can manage dynamic SUDO access:
+
+- `/addsudo USER_ID` — grant SUDO moderation access.
+- `/delsudo USER_ID` — revoke dynamic SUDO access.
+- `/sudolist` — list dynamic SUDO users.
+- `/sudoinfo USER_ID` — inspect a user's access.
+
+Dynamic SUDO entries are stored in the GARUDA SQLite database and survive
+restarts/redeployments when the Railway Volume mounted at `/data` is retained.
+SUDO users can run group moderation commands, including local moderation,
+warnings, global bans, spam/anti-fraud controls, and VC Guard controls, without
+being Telegram group admins. The bot must still have the corresponding Telegram
+admin permissions in each group. Telegram's own restrictions on banning,
+restricting, or promoting other admins/owners still apply.
+
+SUDO users cannot add/remove SUDO users, alter the hardcoded Power User list,
+or use owner-only Railway `/restart` and `/redeploy` commands. Promotion and
+demotion of Telegram group admins remain restricted to group admins and
+hardcoded Power Users.
+
 ### Management — Global bans and warnings
 
 - `/gban USER_ID [reason]` — add the user to GARUDA's shared ban registry and attempt to ban them in every tracked group where the bot has permission.

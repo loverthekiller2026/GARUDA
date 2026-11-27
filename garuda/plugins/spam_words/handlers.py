@@ -7,6 +7,8 @@ from aiogram.dispatcher.event.bases import UNHANDLED
 from aiogram.filters import Command
 from aiogram.types import Message
 
+from ..management.permissions import require_moderation_access, is_power_user, is_sudo_user
+
 from .service import contains_blocked_word, normalize_text
 
 router = Router(name="spam_words")
@@ -14,18 +16,7 @@ database_path: str | None = None
 
 
 async def _admin(message: Message) -> bool:
-    if message.chat.type not in {"group", "supergroup"} or not message.from_user:
-        await message.reply("⚠️ Group admin-മാർക്ക് മാത്രം.")
-        return False
-    try:
-        member = await message.bot.get_chat_member(message.chat.id, message.from_user.id)
-    except Exception:
-        await message.reply("❌ Admin permission പരിശോധിക്കാനായില്ല.")
-        return False
-    if member.status not in {ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.CREATOR}:
-        await message.reply("⛔ Group admin ആയിരിക്കണം.")
-        return False
-    return True
+    return await require_moderation_access(message, database_path)
 
 
 async def _set_enabled(chat_id: int, enabled: bool) -> None:
@@ -145,6 +136,8 @@ async def moderate_message(message: Message):
     except Exception:
         return UNHANDLED
     if member.status in {ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.CREATOR}:
+        return UNHANDLED
+    if is_power_user(message.from_user.id) or await is_sudo_user(message.from_user.id, database_path):
         return UNHANDLED
 
     async with aiosqlite.connect(database_path) as db:

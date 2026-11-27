@@ -10,24 +10,15 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command
 from aiogram.types import ChatMemberUpdated, Message
 
+from .permissions import require_moderation_access
+
 router = Router(name="global_bans")
 database_path: str | None = None
 _registered_groups: set[int] = set()
 
 
 async def _admin(message: Message) -> bool:
-    if not message.from_user or message.chat.type not in {"group", "supergroup"}:
-        await message.reply("⚠️ Group admin-മാർക്ക് മാത്രം.")
-        return False
-    try:
-        member = await message.bot.get_chat_member(message.chat.id, message.from_user.id)
-    except TelegramAPIError:
-        await message.reply("❌ Admin permission പരിശോധിക്കാനായില്ല.")
-        return False
-    if member.status not in {ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.CREATOR}:
-        await message.reply("⛔ Group admin ആയിരിക്കണം.")
-        return False
-    return True
+    return await require_moderation_access(message, database_path)
 
 
 async def _target(message: Message) -> int | None:

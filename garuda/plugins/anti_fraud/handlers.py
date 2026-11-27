@@ -10,6 +10,8 @@ from aiogram.enums import ChatMemberStatus
 from aiogram.filters import Command
 from aiogram.types import Message
 
+from ..management.permissions import require_moderation_access, is_power_user, is_sudo_user
+
 from .service import extract_urls
 
 router = Router(name="anti_fraud")
@@ -18,18 +20,7 @@ database_path: str | None = None
 
 
 async def _admin(message: Message) -> bool:
-    if not message.from_user or message.chat.type not in {"group", "supergroup"}:
-        await message.reply("⚠️ Group admin-മാർക്ക് മാത്രം.")
-        return False
-    try:
-        member = await message.bot.get_chat_member(message.chat.id, message.from_user.id)
-    except Exception:
-        await message.reply("❌ Admin permission പരിശോധിക്കാനായില്ല.")
-        return False
-    if member.status not in {ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.CREATOR}:
-        await message.reply("⛔ Group admin ആയിരിക്കണം.")
-        return False
-    return True
+    return await require_moderation_access(message, database_path)
 
 
 async def _enabled(chat_id: int) -> bool:
@@ -160,6 +151,8 @@ async def inspect_message(message: Message):
     except Exception:
         return UNHANDLED
     if member.status in {ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.CREATOR}:
+        return UNHANDLED
+    if is_power_user(message.from_user.id) or await is_sudo_user(message.from_user.id, database_path):
         return UNHANDLED
 
     entities = message.entities if message.text else message.caption_entities
