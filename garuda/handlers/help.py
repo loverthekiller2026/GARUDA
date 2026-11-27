@@ -33,9 +33,9 @@ async def help_handler(message: Message) -> None:
     if message.chat.type == "private":
         await _answer_help(
             message,
-            "📚 <b>GARUDA PRIVATE HELP</b>\\n"
-            "━━━━━━━━━━━━━━━━━━━━\\n"
-            "Here is the complete command list, grouped by plugin.\\n\\n"
+            "📚 <b>GARUDA PRIVATE HELP</b>\n"
+            "━━━━━━━━━━━━━━━━━━━━\n"
+            "Here is the complete command list, grouped by plugin.\n\n"
             "For group moderation, add GARUDA to your group and promote it with the permissions each feature needs.",
             image_url,
             keyboard=build_start_keyboard(),
