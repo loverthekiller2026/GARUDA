@@ -49,3 +49,9 @@ def test_log_group_id_is_loaded_as_integer(monkeypatch):
     monkeypatch.setenv("LOG_GROUP_ID", "-1001234567890")
     settings = Settings(_env_file=None, bot_token="x" * 30)
     assert settings.log_group_id == -1001234567890
+
+
+def test_crossmatch_home_group_id_is_loaded(monkeypatch):
+    monkeypatch.setenv("CROSSMATCH_HOME_GROUP_ID", "-1001234567890")
+    settings = Settings(_env_file=None, bot_token="x" * 30)
+    assert settings.crossmatch_home_group_id == -1001234567890
