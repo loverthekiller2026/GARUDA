@@ -2,6 +2,7 @@ from aiogram import Router, F
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
 
 from .start import build_start_keyboard, build_start_text
+from .command_catalog import build_command_catalog_text
 
 router = Router(name="start_callbacks")
 
@@ -80,8 +81,9 @@ async def start_menu_callback(callback: CallbackQuery) -> None:
     if section == "home":
         await callback.message.edit_text(build_start_text(), reply_markup=build_start_keyboard())
         return
+    section_text = build_command_catalog_text() if section == "help" else SECTIONS.get(section, "Unknown section.")
     await callback.message.edit_text(
-        SECTIONS.get(section, "Unknown section."),
+        section_text,
         reply_markup=BACK,
         disable_web_page_preview=True,
     )

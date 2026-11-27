@@ -5,6 +5,7 @@ from aiogram.types import Message
 
 from ..config import Settings
 from .start import build_start_keyboard, build_start_text
+from .command_catalog import build_command_catalog_text
 
 router = Router(name="help_ui")
 
@@ -34,27 +35,13 @@ async def help_handler(message: Message) -> None:
             message,
             "📚 <b>GARUDA PRIVATE HELP</b>\n"
             "━━━━━━━━━━━━━━━━━━━━\n"
-            "Use the dashboard below to explore each feature, its commands, and setup requirements.\n\n"
+            "Here is the complete command list, grouped by plugin.\n\n"
             "For group moderation, add GARUDA to your group and promote it with the permissions each feature needs.",
             image_url,
             keyboard=build_start_keyboard(),
         )
-        return
-    await _answer_help(
-        message,
-        "🦅 <b>GARUDA GROUP QUICK MENU</b>\n"
-        "━━━━━━━━━━━━━━━━━━━━\n"
-        "🛡 Moderation: <code>/ban</code> <code>/mute</code> <code>/warn</code> <code>/gban</code>\n"
-        "🎵 Music: <code>/play</code> <code>/vplay</code> <code>/gplay</code> <code>/radio</code> <code>/queue</code>\n"
-        "🧹 Safety: <code>/spamfilter status</code> <code>/antifraud status</code>\n"
-        "👋 Community: <code>/welcome status</code> <code>/goodbye status</code>\n"
-        "📊 Insights: <code>/groupstats</code> <code>/topmembers</code>\n"
-        "🗳 Polls: <code>/poll Question | A | B</code>\n"
-        "🎫 Support: open a private DM with <code>/ticket your issue</code>\n\n"
-        "Admin setup commands are available in GARUDA's private <code>/start</code> dashboard.",
-        image_url,
-        reply=True,
-    )
+    await message.answer(build_command_catalog_text(), disable_web_page_preview=True)
+
 
 
 @router.message(Command("about"))
