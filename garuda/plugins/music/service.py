@@ -538,6 +538,22 @@ class MusicService:
             self.current_radio.pop(chat_id, None)
             raise
 
+    async def stop_radio(self, chat_id: int) -> None:
+        """Stop a live radio stream while keeping the userbot in the voice chat."""
+        if not self.calls:
+            raise RuntimeError("Music assistant is not running.")
+        if chat_id not in self.current_radio:
+            raise RuntimeError("Radio is not currently playing.")
+        try:
+            await self.calls.pause(chat_id)
+        except NoActiveGroupCall:
+            pass
+        self.current_radio.pop(chat_id, None)
+        self.radio_return.pop(chat_id, None)
+        self.playing.discard(chat_id)
+        self._ignore_stream_end_until[chat_id] = time.monotonic() + 3.0
+        await self._update_player(chat_id)
+
     async def restart_current(self, chat_id: int) -> None:
         song = self.current_songs.get(chat_id)
         if not song or not self.calls:
@@ -722,6 +738,7 @@ class MusicService:
                 InlineKeyboardButton(text="▶️ Resume", callback_data=f"music:resume:{chat_id}"),
             ],
             [
+                InlineKeyboardButton(text="⏭ Skip", callback_data=f"music:skip:{chat_id}"),
                 InlineKeyboardButton(text="⏹ Stop", callback_data=f"music:stop:{chat_id}"),
                 InlineKeyboardButton(text="🎬 Video", callback_data=f"music:video:{chat_id}"),
             ],
