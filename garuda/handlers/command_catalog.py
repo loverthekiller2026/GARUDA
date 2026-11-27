@@ -7,7 +7,7 @@ from ..config import Settings
 # slug, button title, commands, explanation
 COMMAND_CATALOG: tuple[tuple[str, str, str, str], ...] = (
     ("management", "🛡 Management", "/ban · /unban · /mute · /unmute · /kick · /purge\n/promote · /demote · /warn · /warnings · /resetwarns\n/gban · /ungban · /gbanlist", "Group moderation. Admin, SUDO or hardcoded Power User access is required for eligible commands. Promotion/demotion remains restricted to group admins and hardcoded Power Users."),
-    ("music", "🎵 Music", "/play · /vplay · /gplay · /pause · /resume · /skip · /stop\n/queue · /download · /karaoke · /radio", "Search and play music, manage the voice-chat queue, download audio and use radio. Playback controls in groups are restricted to authorized users."),
+    ("music", "🎵 Music", "/play · /vplay · /gplay · /pause · /resume · /skip · /stop\n/queue · /download · /karaoke · /stations · /radio\n/addstation · /nowplaying · /stopradio", "Search and play music, manage the voice-chat queue, download audio, and use built-in or custom radio stations. Playback controls in groups are restricted to admins."),
     ("vc", "🔊 VC Management", "/vcguard on|off|status\n/vcguard action warn|ban", "Configure voice-chat participant protection and choose whether violators receive a warning or ban."),
     ("spam", "🧹 Spam Words", "/spamfilter on|off|status\n/addbadword WORD · /delbadword WORD · /badwords", "Enable the group word filter and manage its blocked-word list."),
     ("welcome", "👋 Welcome &amp; Goodbye", "/setwelcome TEXT · /setgoodbye TEXT\n/welcome on|off|status · /goodbye on|off|status", "Customize automatic welcome and goodbye messages."),
