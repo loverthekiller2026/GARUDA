@@ -56,7 +56,7 @@ Built and Managed by GPT and Team PANDAVAAS
 <p align="center">
   <i>Power Beyond Limits...</i>
 </p>
-## Project status
+## Remote voice-chat control\n\nGroup admins can register a group with `/remote enable` and disable it with `/remote disable`. In a private chat, `/remote` lists only registered groups where the user is a group admin (or a hardcoded Power User). Select a group to view its player and use the inline controls, or send `/play song name`, `/vplay song name`, `/pause`, `/resume`, `/skip`, `/stop` or `/queue` in the bot PM. The bot's presence and the caller's permission are rechecked for every remote action. Remote group registrations are stored in SQLite and survive restarts when the Railway volume is persistent.\n\n## Project status
 
 The repository contains the application foundation, SQLite initialization, a private-DM `/start` menu, and separate package directories for all 13 plugins. The Music plugin now includes YouTube search, Shruthi API downloads, voice-chat audio/video playback, queue controls, audio download, FFmpeg-based karaoke approximation, and a Kerala radio station catalogue. Management (including shared group-ban registry), VC Guard, Spam Words, Welcome & Goodbye, Smart Poll, Help Desk, Inactive Members, multilingual Chat Bot, Smart Group Intelligence, and Anti-Fraud have initial implementations. Games now has interactive Chess, Ludo, UNO and Blackjack flows; SM Feed has an official-API-only polling implementation for YouTube, Instagram Professional accounts and Facebook Pages; it requires the corresponding API credentials and account permissions. Do not call the bot production-ready until automated tests, dependency/API checks, and live Telegram voice-chat tests pass.
 
