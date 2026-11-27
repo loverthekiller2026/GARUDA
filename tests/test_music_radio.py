@@ -538,24 +538,35 @@ def test_player_message_is_edited_with_controls_and_queue():
     asyncio.run(run())
 
 
-def test_video_button_switches_current_audio_to_video_stream():
+def test_player_video_button_toggles_audio_to_video_and_back():
     import asyncio
     from types import SimpleNamespace
 
     async def run():
         service = MusicService(SimpleNamespace(music_download_dir="./data/music", shruthi_api_url="https://api.shrutibots.in", shruthi_api_key=None))
-        song = {"title": "Current song", "url": "https://youtube.com/watch?v=dQw4w9WgXcQ"}
+        song = {"title": "Current song", "url": "https://youtube.com/watch?v=dQw4w9WgXcQ", "video": False}
         service.current_songs[-100123] = song
+        played = []
         service.calls = SimpleNamespace(
-            play=lambda chat_id, stream: asyncio.sleep(0),
+            play=lambda chat_id, stream: asyncio.sleep(0, result=played.append((chat_id, stream))),
             pause=lambda chat_id: asyncio.sleep(0),
             resume=lambda chat_id: asyncio.sleep(0),
         )
-        service.resolve = lambda item: asyncio.sleep(0, result="/tmp/current.mp4")
-        service._build_stream = lambda path, item: ("video", path, item["video"])
-        await service.switch_current_to_video(-100123)
+        service.resolve = lambda item: asyncio.sleep(0, result="/tmp/" + ("video" if item["video"] else "audio") + ".mp4")
+        service._build_stream = lambda path, item: ("video" if item["video"] else "audio", path)
+        first_mode = await service.toggle_current_media_mode(-100123)
+        assert first_mode == "video"
         assert song["video"] is True
-        assert song["file_path"] == "/tmp/current.mp4"
+        assert song["file_path"] == "/tmp/video.mp4"
+
+        second_mode = await service.toggle_current_media_mode(-100123)
+        assert second_mode == "audio"
+        assert song["video"] is False
+        assert song["file_path"] == "/tmp/audio.mp4"
+        assert [stream[1] for _, stream in played] == [
+            ("video", "/tmp/video.mp4"),
+            ("audio", "/tmp/audio.mp4"),
+        ]
 
     asyncio.run(run())
 
