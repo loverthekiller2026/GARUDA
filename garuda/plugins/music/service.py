@@ -892,9 +892,9 @@ class MusicService:
         if live:
             mode_label = "🎥 VIDEO + AUDIO" if live.get("mode") == "video" else "🔊 AUDIO ONLY"
             return (
-                "📡 <b>GARUDA LIVE STREAM</b>\\n"
-                "━━━━━━━━━━━━━━━━━━━━\\n"
-                f"🔴 LIVE · {mode_label}\\n"
+                "📡 <b>GARUDA LIVE STREAM</b>\n"
+                "━━━━━━━━━━━━━━━━━━━━\n"
+                f"🔴 LIVE · {mode_label}\n"
                 f"<b>{html.escape(str(live.get('title', 'Live Stream')))}</b>"
             )
         if radio:
