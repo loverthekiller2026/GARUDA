@@ -7,6 +7,10 @@ from .command_catalog import (
     build_plugin_help_text,
     build_plugin_detail,
     build_plugin_back_keyboard,
+    build_music_menu_text,
+    build_music_menu_keyboard,
+    build_music_category,
+    build_music_category_keyboard,
 )
 
 router = Router(name="start_callbacks")
