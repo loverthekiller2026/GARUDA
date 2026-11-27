@@ -153,7 +153,8 @@ CREATE TABLE IF NOT EXISTS remote_control_groups (
   title TEXT NOT NULL,
   enabled_by INTEGER NOT NULL,
   enabled_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-);\nCREATE TABLE IF NOT EXISTS plugin_settings (
+);
+CREATE TABLE IF NOT EXISTS plugin_settings (
   chat_id INTEGER NOT NULL,
   plugin TEXT NOT NULL,
   setting TEXT NOT NULL,
