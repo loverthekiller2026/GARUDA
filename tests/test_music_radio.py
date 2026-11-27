@@ -530,6 +530,7 @@ def test_player_message_is_edited_with_controls_and_queue():
             "music:play:-100123",
             "music:pause:-100123",
             "music:resume:-100123",
+            "music:skip:-100123",
             "music:stop:-100123",
             "music:video:-100123",
         ]
@@ -555,5 +556,70 @@ def test_video_button_switches_current_audio_to_video_stream():
         await service.switch_current_to_video(-100123)
         assert song["video"] is True
         assert song["file_path"] == "/tmp/current.mp4"
+
+    asyncio.run(run())
+
+
+def test_radio_catalog_includes_vc_radio_presets():
+    from garuda.plugins.music.radio import RADIO_STATIONS
+
+    assert RADIO_STATIONS["club_fm"]["name"] == "94.3 Club FM"
+    assert RADIO_STATIONS["nammude_radio"]["name"] == "Nammude Radio"
+    assert RADIO_STATIONS["ente_radio"]["url"].startswith("https://")
+    assert RADIO_STATIONS["akasavani_101_9"]["url"].startswith("https://")
+
+
+def test_custom_radio_station_add_and_lookup_persistently(tmp_path, monkeypatch):
+    import asyncio
+    import aiosqlite
+    from types import SimpleNamespace
+    from garuda.plugins.music.handlers import _custom_radio_stations, _find_radio_station
+    from garuda.database import Database
+
+    async def run():
+        database_path = str(tmp_path / "garuda.sqlite3")
+        await Database(database_path).initialize()
+        service = MusicService(SimpleNamespace(
+            music_download_dir=str(tmp_path / "music"),
+            shruthi_api_url="https://api.shrutibots.in",
+            shruthi_api_key=None,
+            database_path=database_path,
+        ))
+        import garuda.plugins.music.handlers as handlers
+        monkeypatch.setattr(handlers, "_service", lambda: service)
+        async with aiosqlite.connect(database_path) as db:
+            await db.execute(
+                "INSERT INTO music_radio_stations(name, url, added_by) VALUES (?, ?, ?)",
+                ("Test Kerala FM", "https://radio.example/live.mp3", 123),
+            )
+            await db.commit()
+        stations = await _custom_radio_stations()
+        assert len(stations) == 1
+        assert stations[0]["name"] == "Test Kerala FM"
+        assert (await _find_radio_station(stations[0]["id"]))["url"] == "https://radio.example/live.mp3"
+        assert (await _find_radio_station("test kerala fm"))["name"] == "Test Kerala FM"
+
+    asyncio.run(run())
+
+
+def test_custom_radio_station_lookup_accepts_valid_stream_url():
+    import asyncio
+    from types import SimpleNamespace
+    import garuda.plugins.music.handlers as handlers
+
+    async def run():
+        service = MusicService(SimpleNamespace(
+            music_download_dir="./data/music",
+            shruthi_api_url="https://api.shrutibots.in",
+            shruthi_api_key=None,
+            database_path=":memory:",
+        ))
+        original = handlers._service
+        handlers._service = lambda: service
+        try:
+            station = await handlers._find_radio_station("https://example.org/live.mp3")
+        finally:
+            handlers._service = original
+        assert station == {"name": "Custom stream", "url": "https://example.org/live.mp3"}
 
     asyncio.run(run())
