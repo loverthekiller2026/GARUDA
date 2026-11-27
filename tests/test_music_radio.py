@@ -409,3 +409,145 @@ def test_gplay_silent_video_conversion_removes_audio_with_ffmpeg():
             assert Path(output).read_bytes() == b"silent-video"
 
     asyncio.run(run())
+
+
+def test_music_queue_hands_off_from_radio_and_resumes_station():
+    import asyncio
+    from types import SimpleNamespace
+
+    async def run():
+        service = MusicService(SimpleNamespace(
+            music_download_dir="./data/music",
+            shruthi_api_url="https://api.shrutibots.in",
+            shruthi_api_key=None,
+        ))
+        chat_id = -100123
+        station = {"url": "https://radio.example/live.m3u8", "name": "Test Radio"}
+        service.current_radio[chat_id] = station
+        service.playing.add(chat_id)
+
+        async def fake_play_next(target_chat):
+            service.playing.add(target_chat)
+            service.current_songs[target_chat] = service.queues[target_chat][0]
+
+        service.play_next = fake_play_next
+        await service.enqueue(chat_id, {
+            "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "title": "Requested song",
+            "duration": "3:00",
+        })
+        assert service.radio_return[chat_id] == station
+        assert chat_id not in service.current_radio
+        assert service.current_songs[chat_id]["title"] == "Requested song"
+
+        played = []
+
+        class FakeMediaStream:
+            def __init__(self, url, **kwargs):
+                self.url = url
+                self.kwargs = kwargs
+
+        async def play(target_chat, stream):
+            played.append((target_chat, stream.url))
+
+        import garuda.plugins.music.service as module
+        original = module.MediaStream
+        module.MediaStream = FakeMediaStream
+        try:
+            service.calls = SimpleNamespace(play=play)
+            await service._resume_radio(chat_id)
+        finally:
+            module.MediaStream = original
+
+        assert played == [(chat_id, station["url"])]
+        assert service.current_radio[chat_id] == station
+        assert chat_id not in service.radio_return
+
+    asyncio.run(run())
+
+
+def test_empty_queue_exit_leaves_voice_chat_after_configured_timeout():
+    import asyncio
+    from types import SimpleNamespace
+
+    async def run():
+        service = MusicService(SimpleNamespace(
+            music_download_dir="./data/music",
+            music_empty_queue_timeout=0,
+        ))
+        left = []
+
+        async def leave_call(chat_id):
+            left.append(chat_id)
+
+        service.calls = SimpleNamespace(leave_call=leave_call)
+        service._schedule_empty_queue_exit(-100123)
+        await asyncio.sleep(0.05)
+        assert left == [-100123]
+
+    asyncio.run(run())
+
+
+def test_player_message_is_edited_with_controls_and_queue():
+    import asyncio
+    from types import SimpleNamespace
+
+    async def run():
+        service = MusicService(SimpleNamespace(music_download_dir="./data/music"))
+        message = SimpleNamespace()
+        message.edits = []
+
+        async def edit_text(text, reply_markup=None):
+            message.edits.append((text, reply_markup))
+
+        message.edit_text = edit_text
+        service.player_messages[-100123] = message
+        service.current_songs[-100123] = {
+            "title": "Current song",
+            "duration": "3:30",
+            "requester": "GARUDA user",
+        }
+        service.queues[-100123] = [
+            service.current_songs[-100123],
+            {"title": "Next song", "duration": "2:00"},
+        ]
+        service._play_started_at[-100123] = 1.0
+        await service._update_player(-100123)
+
+        assert len(message.edits) == 1
+        text, keyboard = message.edits[0]
+        assert "Current song" in text
+        assert "Next song" in text
+        assert "GARUDA user" in text
+        callbacks = [
+            button.callback_data
+            for row in keyboard.inline_keyboard
+            for button in row
+        ]
+        assert callbacks == [
+            "music:play:-100123",
+            "music:pause:-100123",
+            "music:resume:-100123",
+            "music:stop:-100123",
+            "music:video:-100123",
+        ]
+
+    asyncio.run(run())
+
+
+def test_video_button_switches_current_audio_to_video_stream():
+    import asyncio
+    from types import SimpleNamespace
+
+    async def run():
+        service = MusicService(SimpleNamespace(music_download_dir="./data/music"))
+        song = {"title": "Current song", "url": "https://youtube.com/watch?v=dQw4w9WgXcQ"}
+        service.current_songs[-100123] = song
+        service.calls = SimpleNamespace(play=lambda chat_id, stream: asyncio.sleep(0))
+        service.resolve = lambda item: asyncio.sleep(0, result="/tmp/current.mp4")
+        service._build_stream = lambda path, item: ("video", path, item["video"])
+        await service.switch_current_to_video(-100123)
+        assert song["video"] is True
+        assert song["file_path"] == "/tmp/current.mp4"
+
+    asyncio.run(run())
