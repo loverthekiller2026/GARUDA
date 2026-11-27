@@ -670,6 +670,7 @@ class MusicService:
         except NoActiveGroupCall:
             await self._ensure_voice_chat(chat_id)
             await self.calls.play(chat_id, stream)
+        self._ignore_stream_end_until[chat_id] = time.monotonic() + 3.0
         self.current_radio[chat_id] = radio
         self.playing.add(chat_id)
         self.current_songs.pop(chat_id, None)
