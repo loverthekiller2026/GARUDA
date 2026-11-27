@@ -306,6 +306,8 @@ class MusicService:
     async def enqueue(self, chat_id: int, song: dict) -> int:
         self._cancel_empty_queue(chat_id)
         if chat_id in self.current_radio:
+            # Ignore a delayed end event from the replaced live radio stream.
+            self._ignore_stream_end_until[chat_id] = float("inf")
             self.radio_return[chat_id] = self.current_radio.pop(chat_id)
             self.playing.discard(chat_id)
         queue = self.queues.setdefault(chat_id, [])
@@ -454,6 +456,7 @@ class MusicService:
                 except NoActiveGroupCall:
                     await self._ensure_voice_chat(chat_id)
                     await self.calls.play(chat_id, stream)
+                self._ignore_stream_end_until[chat_id] = time.monotonic() + 3.0
                 song["file_path"] = media_path
                 song["status"] = "playing"
                 self.current_songs[chat_id] = song
@@ -509,6 +512,7 @@ class MusicService:
         self._cancel_empty_queue(chat_id)
         self._stop_player_refresh(chat_id)
         self.generations[chat_id] = self.generations.get(chat_id, 0) + 1
+        self._ignore_stream_end_until[chat_id] = float("inf")
         self.queues.pop(chat_id, None)
         self.current_songs.pop(chat_id, None)
         self.radio_return.pop(chat_id, None)
@@ -526,6 +530,7 @@ class MusicService:
             except NoActiveGroupCall:
                 await self._ensure_voice_chat(chat_id)
                 await self.calls.play(chat_id, stream)
+            self._ignore_stream_end_until[chat_id] = time.monotonic() + 3.0
             await self._update_player(chat_id)
             log.info("Radio started in %s: %s", chat_id, station_name)
         except Exception:
@@ -600,6 +605,7 @@ class MusicService:
 
     async def stop_chat(self, chat_id: int) -> None:
         self.generations[chat_id] = self.generations.get(chat_id, 0) + 1
+        self._ignore_stream_end_until[chat_id] = time.monotonic() + 3.0
         self._cancel_empty_queue(chat_id)
         self._stop_player_refresh(chat_id)
         if self.calls:
