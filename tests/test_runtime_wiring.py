@@ -27,12 +27,13 @@ def test_runtime_imports_all_plugin_routers():
     assert runtime.anti_fraud_router.name == "anti_fraud"
     assert runtime.smart_poll_router.name == "smart_poll"
     assert runtime.help_desk_router.name == "help_desk"
+    assert runtime.cross_group_matching_router.name == "cross_group_member_matching"
 
 
 def test_plugin_catalog_has_unique_keys_and_registry_exposes_catalog():
     dispatcher = Dispatcher()
     register_plugins(dispatcher)
-    assert len(PLUGIN_CATALOG) == 13
+    assert len(PLUGIN_CATALOG) == 14
     assert len({item.key for item in PLUGIN_CATALOG}) == 13
     assert dispatcher["plugin_catalog"] == PLUGIN_CATALOG
 
@@ -54,7 +55,7 @@ def test_database_initializes_all_plugin_tables(tmp_path):
             "chatbot_messages", "member_activity",
             "help_tickets", "help_ticket_messages", "smart_polls",
             "smart_poll_results", "blocked_words", "game_sessions",
-            "sm_feed_sources", "plugin_settings", "group_daily_stats",
+            "sm_feed_sources", "plugin_settings", "group_daily_stats", "crossmatch_members",
         }
         assert expected <= names
 
