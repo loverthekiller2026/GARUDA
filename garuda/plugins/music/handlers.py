@@ -3,6 +3,8 @@ from __future__ import annotations
 import html
 import logging
 import os
+import aiosqlite
+from urllib.parse import urlparse
 
 from aiogram import F, Router
 from aiogram.enums import ChatMemberStatus
@@ -116,6 +118,9 @@ async def music_player_callback(callback: CallbackQuery) -> None:
         elif action == "pause":
             await service.pause(chat_id)
             await callback.answer("Playback paused.")
+        elif action == "skip":
+            await service.skip(chat_id)
+            await callback.answer("Skipped to the next track.")
         elif action == "stop":
             await service.stop_chat(chat_id)
             await callback.answer("Playback stopped.")
@@ -248,32 +253,146 @@ async def karaoke_command(message: Message) -> None:
 
 
 
+
+async def _custom_radio_stations() -> list[dict]:
+    service = _service()
+    async with aiosqlite.connect(service.settings.database_path) as db:
+        cursor = await db.execute(
+            "SELECT id, name, url FROM music_radio_stations ORDER BY id"
+        )
+        rows = await cursor.fetchall()
+    return [
+        {"id": str(row[0]), "name": row[1], "url": row[2]}
+        for row in rows
+    ]
+
+
+async def _find_radio_station(argument: str) -> dict | None:
+    value = argument.strip()
+    station = RADIO_STATIONS.get(value.lower())
+    if station:
+        return {"name": station["name"], "url": station["url"]}
+    custom = await _custom_radio_stations()
+    for item in custom:
+        if value == item["id"] or value.casefold() == item["name"].casefold():
+            return item
+    parsed = urlparse(value)
+    if parsed.scheme in {"http", "https"} and parsed.hostname and not parsed.username and not parsed.password:
+        return {"name": "Custom stream", "url": value}
+    return None
+
+
+@router.message(Command("addstation"))
+async def add_station_command(message: Message) -> None:
+    if message.chat.type not in {"group", "supergroup"}:
+        await message.answer("⚠️ Radio stations group-ൽ മാത്രം add ചെയ്യാം.")
+        return
+    if not await _admin_only(message):
+        return
+    payload = (message.text or "").partition(" ")[2].strip()
+    if "|" not in payload:
+        await message.reply(
+            "📻 <b>Usage</b>\n"
+            "<code>/addstation Station Name | https://stream-url</code>\n\n"
+            "Example: <code>/addstation Kerala FM | https://example.com/live.mp3</code>"
+        )
+        return
+    name, url = (part.strip() for part in payload.split("|", 1))
+    parsed = urlparse(url)
+    if not name or len(name) > 60 or any(ord(char) < 32 for char in name):
+        await message.reply("❌ Station name 1–60 characters ആയിരിക്കണം.")
+        return
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
+        await message.reply("❌ Valid HTTP(S) stream URL നൽകുക.")
+        return
+    if any(item["name"].casefold() == name.casefold() for item in RADIO_STATIONS.values()):
+        await message.reply("⚠️ ഈ station name ഇതിനകം ഉണ്ട്.")
+        return
+    try:
+        service = _service()
+        async with aiosqlite.connect(service.settings.database_path) as db:
+            cursor = await db.execute(
+                "INSERT INTO music_radio_stations(name, url, added_by) VALUES (?, ?, ?)",
+                (name, url, message.from_user.id if message.from_user else None),
+            )
+            station_id = cursor.lastrowid
+            await db.commit()
+        await message.reply(
+            f"✅ <b>Radio station added!</b>\n"
+            f"📻 {html.escape(name)}\n"
+            f"🆔 ID: <code>{station_id}</code>\n"
+            f"Play: <code>/radio {station_id}</code>"
+        )
+    except aiosqlite.IntegrityError:
+        await message.reply("⚠️ ഈ station name ഇതിനകം add ചെയ്തിട്ടുണ്ട്.")
+    except Exception as exc:
+        log.exception("Could not add custom radio station")
+        await message.reply(f"❌ Station add failed: <code>{html.escape(str(exc)[:180])}</code>")
+
+
+@router.message(Command("stations"))
+async def stations_command(message: Message) -> None:
+    if message.chat.type not in {"group", "supergroup"}:
+        await message.answer("⚠️ Stations group-ൽ മാത്രം കാണാം.")
+        return
+    lines = ["📻 <b>GARUDA RADIO STATIONS</b>", "━━━━━━━━━━━━━━━━━━━━"]
+    lines.extend(
+        f"• <code>{html.escape(key)}</code> — {html.escape(item['name'])}"
+        for key, item in RADIO_STATIONS.items()
+    )
+    custom = await _custom_radio_stations()
+    if custom:
+        lines.append("\n<b>➕ Custom stations</b>")
+        lines.extend(
+            f"• <code>{item['id']}</code> — {html.escape(item['name'])}"
+            for item in custom
+        )
+    lines.append("\nPlay: <code>/radio station_id</code> or <code>/radio station name</code>")
+    lines.append("Add: <code>/addstation Name | https://stream-url</code>")
+    await message.reply("\n".join(lines))
+
+
+@router.message(Command("nowplaying"))
+async def nowplaying_command(message: Message) -> None:
+    radio = _service().current_radio.get(message.chat.id)
+    if not radio:
+        await message.reply("📻 ഇപ്പോൾ radio stream ഒന്നും play ചെയ്യുന്നില്ല.")
+        return
+    await message.reply(
+        f"📻 <b>Now Playing</b>\n"
+        f"Station: <b>{html.escape(radio['name'])}</b>\n"
+        f"Stream: <code>{html.escape(radio['url'])}</code>"
+    )
+
+
+@router.message(Command("stopradio"))
+async def stop_radio_command(message: Message) -> None:
+    if not await _admin_only(message):
+        return
+    try:
+        await _service().stop_radio(message.chat.id)
+        await message.reply("⏹️ Radio stopped. Userbot voice chat-ൽ തന്നെ തുടരും.")
+    except Exception as exc:
+        await message.reply(f"❌ Radio stop failed: <code>{html.escape(str(exc)[:180])}</code>")
+
+
 @router.message(Command("radio"))
 async def radio_command(message: Message) -> None:
     if message.chat.type not in {"group", "supergroup"}:
         await message.answer("⚠️ Radio group-ൽ മാത്രം ഉപയോഗിക്കാം.")
         return
-    argument = (message.text or "").partition(" ")[2].strip().lower()
+    argument = (message.text or "").partition(" ")[2].strip()
     if not argument:
-        lines = ["📻 <b>GARUDA Kerala Malayalam Radio</b>", "Station തിരഞ്ഞെടുക്കാൻ: <code>/radio station_id</code>", ""]
-        lines.extend(f"• <code>{key}</code> — {html.escape(item['name'])}" for key, item in RADIO_STATIONS.items())
-        lines.append("\n⏹️ Stop: <code>/radio stop</code> (Admin)")
-        await message.reply("\n".join(lines))
+        await stations_command(message)
         return
-    if argument in {"stop", "off"}:
-        if not await _admin_only(message):
-            return
-        try:
-            await _service().stop_chat(message.chat.id)
-            await message.reply("⏹️ Radio / music playback stopped.")
-        except Exception as exc:
-            await message.reply(f"❌ Radio stop failed: <code>{html.escape(str(exc)[:180])}</code>")
-        return
-    station = RADIO_STATIONS.get(argument)
-    if station is None:
-        await message.reply("❓ Station ID ശരിയല്ല. <code>/radio</code> അയച്ച് list കാണുക.")
+    if argument.casefold() in {"stop", "off"}:
+        await stop_radio_command(message)
         return
     if not await _admin_only(message):
+        return
+    station = await _find_radio_station(argument)
+    if station is None:
+        await message.reply("❓ Station കണ്ടെത്താനായില്ല. <code>/stations</code> അയച്ച് list കാണുക.")
         return
     status = await message.reply(f"📻 <b>{html.escape(station['name'])}</b> connect ചെയ്യുന്നു…")
     try:
@@ -282,3 +401,4 @@ async def radio_command(message: Message) -> None:
     except Exception as exc:
         log.exception("Radio playback failed")
         await status.edit_text(f"❌ Radio start പരാജയപ്പെട്ടു: <code>{html.escape(str(exc)[:220])}</code>")
+
