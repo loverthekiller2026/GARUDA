@@ -534,11 +534,20 @@ class MusicService:
         if not self.calls:
             raise RuntimeError("Music assistant is not running.")
         await self.calls.pause(chat_id)
+        self._paused_at[chat_id] = time.monotonic()
+        await self._update_player(chat_id)
 
     async def resume(self, chat_id: int) -> None:
         if not self.calls:
             raise RuntimeError("Music assistant is not running.")
         await self.calls.resume(chat_id)
+        paused_at = self._paused_at.pop(chat_id, None)
+        if paused_at is not None:
+            self._position_offset[chat_id] = self._position_offset.get(chat_id, 0.0) + max(
+                0.0, paused_at - self._play_started_at.get(chat_id, paused_at)
+            )
+            self._play_started_at[chat_id] = time.monotonic()
+        await self._update_player(chat_id)
 
     async def skip(self, chat_id: int) -> None:
         if not self.calls:
@@ -597,7 +606,7 @@ class MusicService:
                 await asyncio.sleep(timeout)
             if self.queues.get(chat_id) or chat_id in self.current_radio or chat_id in self.radio_return:
                 return
-            if self.calls and chat_id in self.playing:
+            if self.calls:
                 try:
                     await self.calls.leave_call(chat_id)
                 except NoActiveGroupCall:
