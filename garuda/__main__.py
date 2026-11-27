@@ -6,6 +6,7 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 
 from .config import Settings
+from .telegram_logging import TelegramLogHandler
 from .database import Database
 from .handlers.start import router as start_router
 from .handlers.callbacks import router as callbacks_router
@@ -55,6 +56,12 @@ async def main() -> None:
     )
     await Database(settings.database_path).initialize()
     bot = Bot(settings.bot_token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+    telegram_log_handler = None
+    if settings.log_group_id is not None:
+        telegram_log_handler = TelegramLogHandler(bot, settings.log_group_id, settings.bot_token)
+        logging.getLogger().addHandler(telegram_log_handler)
+        telegram_log_handler.start()
+        logging.getLogger(__name__).info("Telegram log forwarding enabled for configured log group.")
     dispatcher = Dispatcher()
     dispatcher.include_router(start_router)
     dispatcher.include_router(callbacks_router)
@@ -123,6 +130,9 @@ async def main() -> None:
     try:
         await dispatcher.start_polling(bot)
     finally:
+        if telegram_log_handler is not None:
+            logging.getLogger().removeHandler(telegram_log_handler)
+            await telegram_log_handler.stop()
         await bot.session.close()
 
 

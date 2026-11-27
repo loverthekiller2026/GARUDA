@@ -37,3 +37,15 @@ def test_youtube_cookies_variable_is_loaded(monkeypatch):
     monkeypatch.setenv("YOUTUBE_COOKIES", cookie_text)
     settings = Settings(_env_file=None, bot_token="x" * 30)
     assert settings.youtube_cookies == cookie_text
+
+
+def test_log_group_id_is_optional(monkeypatch):
+    monkeypatch.delenv("LOG_GROUP_ID", raising=False)
+    settings = Settings(_env_file=None, bot_token="x" * 30)
+    assert settings.log_group_id is None
+
+
+def test_log_group_id_is_loaded_as_integer(monkeypatch):
+    monkeypatch.setenv("LOG_GROUP_ID", "-1001234567890")
+    settings = Settings(_env_file=None, bot_token="x" * 30)
+    assert settings.log_group_id == -1001234567890

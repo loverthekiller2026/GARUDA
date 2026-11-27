@@ -1,34 +1,56 @@
 from __future__ import annotations
 
-# Keep this user-facing catalogue aligned with commands registered by each plugin.
-# Each entry lists implemented commands only; setup/permission notes are explicit.
-COMMAND_CATALOG: tuple[tuple[str, str, str], ...] = (
-    ("🛡️ Management", "/ban · /unban · /mute · /unmute · /kick · /purge\n/promote · /demote · /warn · /warnings · /resetwarns\n/gban · /ungban · /gbanlist", "Moderation commands require group admin, SUDO or Power User access. Bot admin rights are still required."),
-    ("🎵 Music", "/play · /vplay · /gplay · /pause · /resume · /skip · /stop\n/queue · /download · /karaoke · /radio", "Play music, control voice chat, view queue, download audio and use radio."),
-    ("🔊 VC Management", "/vcguard on|off|status · /vcguard action warn|kick|ban", "Configure voice-chat participant guard and its moderation action."),
-    ("🧹 Spam Words", "/spamfilter on|off|status\n/addbadword WORD · /delbadword WORD · /badwords", "Configure the group word filter and its word list."),
-    ("👋 Welcome & Goodbye", "/setwelcome TEXT · /setgoodbye TEXT\n/welcome on|off|status · /goodbye on|off|status", "Configure automatic join and leave messages."),
-    ("🗳️ Smart Poll & Election", "/poll QUESTION | OPTION A | OPTION B\n/election QUESTION | OPTION A | OPTION B\n/pollinfo · /pollclose", "Create and manage group polls and elections."),
-    ("🎫 Help Desk", "/ticketsetup · /ticket MESSAGE · /mytickets\n/ticketmsg · /ticketreply · /ticketclose", "Set up support tickets; users open tickets through the bot DM."),
-    ("👥 Inactive Members", "/inactive on|off|status", "Configure inactive-member monitoring and warnings."),
-    ("🧠 Multilingual Chat Bot", "/chatbot on|off|status · /chatreset", "In private chat, send a message directly. In groups, enable chatbot first."),
-    ("🗞️ News Feeds", "/news on|off|list\n/news add URL · /news remove URL", "Manage RSS feed subscriptions for the group."),
-    ("📊 Group Intelligence", "/intelligence on|off|status · /groupstats · /topmembers", "View group activity and member insights."),
-    ("🕵️ AI Anti-Fraud", "/antifraud on|off|status\n/antifraud action warn|delete|ban\n/trustdomain add DOMAIN · /trustdomain remove DOMAIN", "Configure scam and suspicious-link detection."),
-    ("🎮 Games", "/games · /chess · /ludo · /uno · /cards · /blackjack", "Start multiplayer games and Blackjack."),
-    ("📡 SM Feed", "/smfeed", "Configure and manage connected social-media feed publishing."),
-    ("⭐ SUDO Management", "/addsudo USER_ID · /delsudo USER_ID\n/sudolist · /sudoinfo USER_ID", "Only hardcoded Power Users can manage dynamic SUDO users."),
+from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+
+# slug, button title, commands, explanation
+COMMAND_CATALOG: tuple[tuple[str, str, str, str], ...] = (
+    ("management", "🛡 Management", "/ban · /unban · /mute · /unmute · /kick · /purge\n/promote · /demote · /warn · /warnings · /resetwarns\n/gban · /ungban · /gbanlist", "Group moderation. Admin, SUDO or hardcoded Power User access is required for eligible commands. Promotion/demotion remains restricted to group admins and hardcoded Power Users."),
+    ("music", "🎵 Music", "/play · /vplay · /gplay · /pause · /resume · /skip · /stop\n/queue · /download · /karaoke · /radio", "Search and play music, manage the voice-chat queue, download audio and use radio. Playback controls in groups are restricted to authorized users."),
+    ("vc", "🔊 VC Management", "/vcguard on|off|status\n/vcguard action warn|ban", "Configure voice-chat participant protection and choose whether violators receive a warning or ban."),
+    ("spam", "🧹 Spam Words", "/spamfilter on|off|status\n/addbadword WORD · /delbadword WORD · /badwords", "Enable the group word filter and manage its blocked-word list."),
+    ("welcome", "👋 Welcome &amp; Goodbye", "/setwelcome TEXT · /setgoodbye TEXT\n/welcome on|off|status · /goodbye on|off|status", "Customize automatic welcome and goodbye messages."),
+    ("polls", "🗳 Smart Poll & Election", "/poll QUESTION | OPTION A | OPTION B\n/election QUESTION | OPTION A | OPTION B\n/pollinfo · /pollclose", "Create and manage polls and elections in your group."),
+    ("tickets", "🎫 Help Desk", "/ticket MESSAGE · /mytickets\n/ticketmsg · /ticketreply · /ticketclose\n/ticketsetup (bot owner only)", "Users can open support tickets in the bot's DM. Initial support-group setup is bot-owner-only."),
+    ("inactive", "👥 Inactive Members", "/inactive on|off|status · /inactive check", "Configure inactive-member monitoring and run a manual inactivity check."),
+    ("chatbot", "🧠 Multilingual Chat Bot", "/chatbot on|off|status · /chatreset", "In private chat, send a message directly. In groups, an admin must enable the chatbot first."),
+    ("news", "🗞 News Feeds", "/news on|off|list\n/news add URL · /news remove URL", "Subscribe the group to RSS feeds and manage feed sources."),
+    ("intelligence", "📊 Group Intelligence", "/intelligence on|off|status · /groupstats · /topmembers", "View group activity statistics and member insights."),
+    ("antifraud", "🕵️ AI Anti-Fraud", "/antifraud on|off|status\n/antifraud action warn|delete\n/trustdomain add DOMAIN\n/trustdomain remove DOMAIN · /trustdomain list", "Detect suspicious links and scam attempts. Supported actions are warn and delete."),
+    ("games", "🎮 Games", "/games · /chess · /ludo · /uno · /cards", "Start interactive multiplayer games. Blackjack is available through /cards."),
+    ("smfeed", "📡 SM Feed", "/smfeed", "Manage connected social-media feed publishing."),
+    ("sudo", "⭐ SUDO Management", "/addsudo USER_ID · /delsudo USER_ID\n/sudolist · /sudoinfo USER_ID", "Only hardcoded Power Users can add, remove, list or inspect dynamic SUDO users."),
+    ("general", "⚙️ General & Owner", "/start · /help · /commands · /about · /ping\n/restart · /redeploy (bot owner only)", "Basic bot commands. Railway restart and redeploy are available only to the configured bot owner."),
 )
 
-GENERAL_COMMANDS = (
-    "⚙️ General: /start · /help · /commands · /about · /ping\n"
-    "🚀 Railway owner-only: /restart · /redeploy"
-)
+def build_plugin_help_keyboard() -> InlineKeyboardMarkup:
+    rows = []
+    for index in range(0, len(COMMAND_CATALOG), 2):
+        row = [
+            InlineKeyboardButton(text=entry[1], callback_data=f"help:plugin:{entry[0]}")
+            for entry in COMMAND_CATALOG[index:index + 2]
+        ]
+        rows.append(row)
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
+def build_plugin_help_text() -> str:
+    return (
+        "📚 <b>GARUDA HELP CENTRE</b>\n"
+        "━━━━━━━━━━━━━━━━━━━━\n"
+        "Choose a plugin below to view its commands and usage."
+    )
 
-def build_command_catalog_text() -> str:
-    sections = ["📚 <b>GARUDA — ALL PLUGIN COMMANDS</b>", "━━━━━━━━━━━━━━━━━━━━", GENERAL_COMMANDS]
-    for name, commands, description in COMMAND_CATALOG:
-        sections.extend(("", f"<b>{name}</b>", f"<code>{commands}</code>", description))
-    sections.extend(("", "<i>Commands that change group settings are restricted to authorized admins. The bot must have the required Telegram permissions.</i>"))
-    return "\n".join(sections)
+def build_plugin_detail(slug: str) -> str | None:
+    for entry_slug, title, commands, description in COMMAND_CATALOG:
+        if entry_slug == slug:
+            return (
+                f"{title}\n"
+                "━━━━━━━━━━━━━━━━━━━━\n"
+                f"<code>{commands}</code>\n\n"
+                f"{description}"
+            )
+    return None
+
+def build_plugin_back_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="⬅️ Back to all plugins", callback_data="help:home")]
+    ])

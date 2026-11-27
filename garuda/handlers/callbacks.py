@@ -2,9 +2,27 @@ from aiogram import Router, F
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
 
 from .start import build_start_keyboard, build_start_text
-from .command_catalog import build_command_catalog_text
+from .command_catalog import (
+    build_plugin_help_keyboard,
+    build_plugin_help_text,
+    build_plugin_detail,
+    build_plugin_back_keyboard,
+)
 
 router = Router(name="start_callbacks")
+
+async def _edit_help_message(message, text: str, reply_markup) -> None:
+    # Dashboard/help may be a photo with a caption; plugin details can exceed
+    # Telegram's caption limit, so replace that photo with a normal text message.
+    if message.photo:
+        if len(text) <= 1024:
+            await message.edit_caption(caption=text, reply_markup=reply_markup)
+        else:
+            await message.delete()
+            await message.answer(text, reply_markup=reply_markup, disable_web_page_preview=True)
+    else:
+        await message.edit_text(text, reply_markup=reply_markup, disable_web_page_preview=True)
+
 
 BACK = InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text="⬅️ Back to GARUDA dashboard", callback_data="start:home")]
@@ -52,24 +70,37 @@ SECTIONS = {
         "<code>/news remove https://.../rss.xml</code>\n\n"
         "RSS headlines are checked every five minutes. Group admins manage subscriptions."
     ),
-    "help": (
-        "📚 <b>QUICK HELP</b>\n━━━━━━━━━━━━━━━━━━━━\n"
-        "Group admins: use the commands shown in each section.\n"
-        "Welcome: <code>/welcome on</code> · <code>/goodbye on</code>\n"
-        "Spam filter: <code>/spamfilter on</code> · <code>/addbadword word</code>\n"
-        "VC Guard: <code>/vcguard on</code> · <code>/vcguard action warn</code>\n"
-        "Inactive: <code>/inactive on</code>\n"
-        "Intelligence: <code>/intelligence on</code> · <code>/groupstats</code>\n"
-        "Polls: <code>/poll Question | Option A | Option B</code>\n"
-        "Tickets: configure support group with <code>/ticketsetup</code>; users open tickets in DM with <code>/ticket message</code>."
-    ),
     "about": (
         "ℹ️ <b>ABOUT GARUDA</b>\n━━━━━━━━━━━━━━━━━━━━\n"
         "GARUDA is a Python Telegram Group Manager Bot built for Railway with SQLite storage.\n\n"
-        "Implemented modules are being integrated and tested. Games now have interactive Chess, Ludo, UNO and Blackjack sessions; SM Feed requires the user's chosen platforms and official API credentials.\n"
         "Repository: <a href=\"https://github.com/loverthekiller2026/GARUDA\">GARUDA on GitHub</a>"
     ),
 }
+
+
+@router.callback_query(F.data.startswith("help:"))
+async def plugin_help_callback(callback: CallbackQuery) -> None:
+    if not callback.message or not callback.data:
+        await callback.answer()
+        return
+    action = callback.data.split(":", 2)
+    if len(action) == 2 and action[1] == "home":
+        await _edit_help_message(
+            callback.message, build_plugin_help_text(), build_plugin_help_keyboard()
+        )
+        await callback.answer()
+        return
+    if len(action) == 3 and action[1] == "plugin":
+        detail = build_plugin_detail(action[2])
+        if detail is None:
+            await callback.answer("Unknown plugin.", show_alert=True)
+            return
+        await _edit_help_message(
+            callback.message, detail, build_plugin_back_keyboard()
+        )
+        await callback.answer()
+        return
+    await callback.answer()
 
 
 @router.callback_query(F.data.startswith("start:"))
@@ -79,11 +110,13 @@ async def start_menu_callback(callback: CallbackQuery) -> None:
     if not callback.message:
         return
     if section == "home":
-        await callback.message.edit_text(build_start_text(), reply_markup=build_start_keyboard())
+        await _edit_help_message(callback.message, build_start_text(), build_start_keyboard())
         return
-    section_text = build_command_catalog_text() if section == "help" else SECTIONS.get(section, "Unknown section.")
-    await callback.message.edit_text(
-        section_text,
-        reply_markup=BACK,
-        disable_web_page_preview=True,
+    if section == "help":
+        await _edit_help_message(
+            callback.message, build_plugin_help_text(), build_plugin_help_keyboard()
+        )
+        return
+    await _edit_help_message(
+        callback.message, SECTIONS.get(section, "Unknown section."), BACK
     )

@@ -12,6 +12,8 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("DATABASE_PATH", "DATABASE"),
     )
     log_level: str = "INFO"
+    # Optional Telegram group for centralized application logs (INFO and above).
+    log_group_id: int | None = None
     # Optional Railway API credentials for owner-only service controls.
     railway_api_token: str | None = None
     railway_service_id: str | None = None
