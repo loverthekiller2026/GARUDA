@@ -6,6 +6,7 @@ import re
 
 import aiosqlite
 from aiogram import F, Router
+from aiogram.dispatcher.event.bases import UNHANDLED
 from aiogram.enums import ChatMemberStatus, ChatType
 from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command
@@ -50,6 +51,7 @@ async def _set_tracking(chat_id: int, enabled: bool) -> None:
         if not enabled:
             await db.execute("DELETE FROM crossmatch_members WHERE chat_id=?", (chat_id,))
         await db.commit()
+    return UNHANDLED
 
 
 async def _send_report_chunks(bot, chat_id: int, report: str) -> None:
@@ -216,7 +218,7 @@ async def track_observed_group_members(message: Message):
         or (message.text or "").lstrip().startswith("/")
         or not await _tracking_enabled(message.chat.id)
     ):
-        return
+        return UNHANDLED
     user = message.from_user
     async with aiosqlite.connect(database_path) as db:
         await db.execute(
