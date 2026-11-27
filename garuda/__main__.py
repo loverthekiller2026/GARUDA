@@ -15,7 +15,7 @@ from .handlers.ping import router as ping_router
 from .handlers.railway_control import router as railway_control_router
 from .plugins.registry import register_plugins
 from .plugins.management.handlers import router as management_router
-from .plugins.music import router as music_router
+from .plugins.music import router as music_router\nfrom .plugins.music.remote import router as remote_music_router\nfrom .plugins.music import remote as remote_music_handlers
 from .plugins.music import service as music_runtime
 from .plugins.music.service import MusicService
 from .plugins.vc_management import router as vc_management_router, VCGuardService
@@ -82,7 +82,7 @@ async def main() -> None:
     dispatcher.include_router(sm_feed_router)
     register_plugins(dispatcher)
 
-    music_runtime.music_service = MusicService(settings)
+    music_runtime.music_service = MusicService(settings)\n    remote_music_handlers.database_path = settings.database_path
     vc_guard_service = VCGuardService(bot, settings.database_path, music_runtime.music_service)
     vc_management_handlers.vc_guard_service = vc_guard_service
     spam_words_handlers.database_path = settings.database_path
