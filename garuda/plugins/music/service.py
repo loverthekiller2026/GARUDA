@@ -22,7 +22,7 @@ from pytgcalls.exceptions import NoActiveGroupCall
 from pytgcalls.types import AudioQuality, MediaStream, StreamEnded, VideoQuality
 
 from py_yt import VideosSearch
-from aiogram.types import FSInputFile
+from aiogram.types import FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup
 
 log = logging.getLogger(__name__)
 
@@ -45,6 +45,15 @@ class MusicService:
         self._cache: dict[str, str] = {}
         self._prefetch_tasks: dict[str, asyncio.Task] = {}
         self._ignore_stream_end_until: dict[int, float] = {}
+        self.current_songs: dict[int, dict] = {}
+        self.current_radio: dict[int, dict] = {}
+        self.radio_return: dict[int, dict] = {}
+        self.player_messages: dict[int, Any] = {}
+        self._player_tasks: dict[int, asyncio.Task] = {}
+        self._empty_queue_tasks: dict[int, asyncio.Task] = {}
+        self._play_started_at: dict[int, float] = {}
+        self._paused_at: dict[int, float] = {}
+        self._position_offset: dict[int, float] = {}
 
     async def start(self) -> None:
         if not self.settings.music_user_client_configured:
@@ -293,12 +302,17 @@ class MusicService:
         return await self._download(song["url"], media_kind)
 
     async def enqueue(self, chat_id: int, song: dict) -> int:
+        self._cancel_empty_queue(chat_id)
+        if chat_id in self.current_radio:
+            self.radio_return[chat_id] = self.current_radio.pop(chat_id)
+            self.playing.discard(chat_id)
         queue = self.queues.setdefault(chat_id, [])
         if len(queue) >= 20:
             raise ValueError("Music queue full ആണ്. പരമാവധി 20 tracks മാത്രം.")
         queue.append(song)
         if chat_id not in self.playing:
             await self.play_next(chat_id)
+        await self._update_player(chat_id)
         # Warm the next queued item while the current song is playing.
         if len(queue) > 1:
             upcoming = queue[1]
@@ -412,6 +426,11 @@ class MusicService:
             queue = self.queues.get(chat_id) or []
             if not queue:
                 self.queues.pop(chat_id, None)
+                if chat_id in self.radio_return:
+                    await self._resume_radio(chat_id)
+                else:
+                    self._schedule_empty_queue_exit(chat_id)
+                await self._update_player(chat_id)
                 return
             if not self.calls:
                 raise RuntimeError("Music assistant is not configured. Set Pyrogram StringSession and Shruthi API key.")
@@ -435,6 +454,12 @@ class MusicService:
                     await self.calls.play(chat_id, stream)
                 song["file_path"] = media_path
                 song["status"] = "playing"
+                self.current_songs[chat_id] = song
+                self._play_started_at[chat_id] = time.monotonic()
+                self._position_offset[chat_id] = 0.0
+                self._paused_at.pop(chat_id, None)
+                self._start_player_refresh(chat_id)
+                await self._update_player(chat_id)
                 log.info("Now playing in %s: %s", chat_id, song.get("title"))
             except Exception:
                 if queue and queue[0] is song:
@@ -466,6 +491,9 @@ class MusicService:
                 # Keep the disk cache; the next request can reuse this completed file.
                 log.debug("Finished stream file retained in cache: %s", path)
         self.playing.discard(chat_id)
+        self.current_songs.pop(chat_id, None)
+        self._play_started_at.pop(chat_id, None)
+        self._paused_at.pop(chat_id, None)
         try:
             await self.play_next(chat_id)
         except Exception:
@@ -473,11 +501,17 @@ class MusicService:
 
 
     async def play_radio(self, chat_id: int, stream_url: str, station_name: str) -> None:
-        """Replace current playback with a live radio HLS stream."""
+        """Start a station manually, replacing the current queue and playback."""
         if not self.calls:
             raise RuntimeError("Music assistant is not running.")
+        self._cancel_empty_queue(chat_id)
+        self._stop_player_refresh(chat_id)
         self.generations[chat_id] = self.generations.get(chat_id, 0) + 1
         self.queues.pop(chat_id, None)
+        self.current_songs.pop(chat_id, None)
+        self.radio_return.pop(chat_id, None)
+        radio = {"url": stream_url, "name": station_name}
+        self.current_radio[chat_id] = radio
         self.playing.add(chat_id)
         stream = MediaStream(
             stream_url,
@@ -490,6 +524,7 @@ class MusicService:
             except NoActiveGroupCall:
                 await self._ensure_voice_chat(chat_id)
                 await self.calls.play(chat_id, stream)
+            await self._update_player(chat_id)
             log.info("Radio started in %s: %s", chat_id, station_name)
         except Exception:
             self.playing.discard(chat_id)
@@ -519,21 +554,215 @@ class MusicService:
             # Replace the current stream directly, as ShizuMusic does.
             await self.play_next(chat_id)
         else:
-            try:
-                await self.calls.leave_call(chat_id)
-            except NoActiveGroupCall:
-                pass
             self.queues.pop(chat_id, None)
+            self.playing.discard(chat_id)
+            await self.play_next(chat_id)
+        await self._update_player(chat_id)
 
     async def stop_chat(self, chat_id: int) -> None:
         self.generations[chat_id] = self.generations.get(chat_id, 0) + 1
+        self._cancel_empty_queue(chat_id)
+        self._stop_player_refresh(chat_id)
         if self.calls:
             try:
                 await self.calls.leave_call(chat_id)
             except NoActiveGroupCall:
                 pass
         self.queues.pop(chat_id, None)
+        self.current_songs.pop(chat_id, None)
+        self.current_radio.pop(chat_id, None)
+        self.radio_return.pop(chat_id, None)
         self.playing.discard(chat_id)
+        await self._delete_player(chat_id)
+
+
+    def _cancel_empty_queue(self, chat_id: int) -> None:
+        task = self._empty_queue_tasks.pop(chat_id, None)
+        if task and not task.done():
+            task.cancel()
+
+    def _schedule_empty_queue_exit(self, chat_id: int) -> None:
+        self._cancel_empty_queue(chat_id)
+        timeout = max(0, int(getattr(self.settings, "music_empty_queue_timeout", 60)))
+        if timeout == 0:
+            asyncio.create_task(self._leave_after_empty_queue(chat_id, 0))
+            return
+        self._empty_queue_tasks[chat_id] = asyncio.create_task(
+            self._leave_after_empty_queue(chat_id, timeout)
+        )
+
+    async def _leave_after_empty_queue(self, chat_id: int, timeout: int) -> None:
+        try:
+            if timeout:
+                await asyncio.sleep(timeout)
+            if self.queues.get(chat_id) or chat_id in self.current_radio or chat_id in self.radio_return:
+                return
+            if self.calls and chat_id in self.playing:
+                try:
+                    await self.calls.leave_call(chat_id)
+                except NoActiveGroupCall:
+                    pass
+            self.playing.discard(chat_id)
+            self._stop_player_refresh(chat_id)
+            await self._delete_player(chat_id)
+        except asyncio.CancelledError:
+            raise
+        finally:
+            self._empty_queue_tasks.pop(chat_id, None)
+
+    async def _resume_radio(self, chat_id: int) -> None:
+        radio = self.radio_return.pop(chat_id, None)
+        if not radio or not self.calls:
+            return
+        stream = MediaStream(
+            radio["url"],
+            audio_parameters=AudioQuality.HIGH,
+            video_flags=MediaStream.Flags.IGNORE,
+        )
+        try:
+            await self.calls.play(chat_id, stream)
+        except NoActiveGroupCall:
+            await self._ensure_voice_chat(chat_id)
+            await self.calls.play(chat_id, stream)
+        self.current_radio[chat_id] = radio
+        self.playing.add(chat_id)
+        self.current_songs.pop(chat_id, None)
+        self._stop_player_refresh(chat_id)
+        await self._update_player(chat_id)
+        log.info("Resumed radio in %s after queued songs finished: %s", chat_id, radio["name"])
+
+    async def switch_current_to_video(self, chat_id: int) -> None:
+        song = self.current_songs.get(chat_id)
+        if not song or not self.calls:
+            raise RuntimeError("No current song is available to switch to video.")
+        if song.get("video"):
+            raise RuntimeError("This track is already playing in video mode.")
+        self._ignore_stream_end_until[chat_id] = time.monotonic() + 3.0
+        video_song = dict(song)
+        video_song["video"] = True
+        media_path = await self.resolve(video_song)
+        await self.calls.play(chat_id, self._build_stream(media_path, video_song))
+        song["video"] = True
+        song["file_path"] = media_path
+        self._play_started_at[chat_id] = time.monotonic()
+        self._position_offset[chat_id] = 0.0
+        await self._update_player(chat_id)
+
+    async def attach_player_message(self, chat_id: int, message: Any) -> None:
+        self.player_messages[chat_id] = message
+        await self._update_player(chat_id)
+
+    def _player_keyboard(self, chat_id: int) -> InlineKeyboardMarkup:
+        return InlineKeyboardMarkup(inline_keyboard=[
+            [
+                InlineKeyboardButton(text="▶️ Play", callback_data=f"music:play:{chat_id}"),
+                InlineKeyboardButton(text="⏸ Pause", callback_data=f"music:pause:{chat_id}"),
+                InlineKeyboardButton(text="▶️ Resume", callback_data=f"music:resume:{chat_id}"),
+            ],
+            [
+                InlineKeyboardButton(text="⏹ Stop", callback_data=f"music:stop:{chat_id}"),
+                InlineKeyboardButton(text="🎬 Video", callback_data=f"music:video:{chat_id}"),
+            ],
+        ])
+
+    @staticmethod
+    def _duration_seconds(value: str) -> int:
+        try:
+            parts = [int(part) for part in str(value).split(":")]
+            total = 0
+            for part in parts:
+                total = total * 60 + part
+            return max(0, total)
+        except (TypeError, ValueError):
+            return 0
+
+    def _player_text(self, chat_id: int) -> str:
+        song = self.current_songs.get(chat_id)
+        queue = self.queues.get(chat_id) or []
+        radio = self.current_radio.get(chat_id)
+        if radio:
+            return (
+                "📻 <b>GARUDA MUSIC PLAYER</b>\n"
+                "━━━━━━━━━━━━━━━━━━━━\n"
+                f"🔴 <b>RADIO LIVE</b>\n{html.escape(radio['name'])}\n\n"
+                f"📋 Queue: {len(queue)} songs"
+            )
+        if not song:
+            return "🎵 <b>GARUDA MUSIC PLAYER</b>\n━━━━━━━━━━━━━━━━━━━━\n⏳ Queue empty — waiting for a new request."
+        duration = self._duration_seconds(song.get("duration", ""))
+        elapsed = self._position_offset.get(chat_id, 0.0)
+        if chat_id in self._paused_at:
+            elapsed += max(0.0, self._paused_at[chat_id] - self._play_started_at.get(chat_id, self._paused_at[chat_id]))
+        elif chat_id in self._play_started_at:
+            elapsed += max(0.0, time.monotonic() - self._play_started_at[chat_id])
+        elapsed = min(elapsed, duration) if duration else elapsed
+        progress = int((elapsed / duration) * 16) if duration else 0
+        bar = "━" * min(16, progress) + "●" + "─" * max(0, 15 - progress)
+        def stamp(seconds: float) -> str:
+            value = max(0, int(seconds))
+            return f"{value // 60:02d}:{value % 60:02d}"
+        state = "⏸ PAUSED" if chat_id in self._paused_at else "▶️ PLAYING"
+        mode = "🎬 VIDEO" if song.get("video") else "🎧 AUDIO"
+        lines = [
+            "🎵 <b>GARUDA MUSIC PLAYER</b>",
+            "━━━━━━━━━━━━━━━━━━━━",
+            f"{state} · {mode}",
+            f"<b>{html.escape(str(song.get('title', 'Unknown title')))}</b>",
+            f"🎤 {html.escape(str(song.get('requester', 'Group member')))}",
+            f"<code>{stamp(elapsed)} {bar} {stamp(duration) if duration else '--:--'}</code>",
+            "",
+            "📋 <b>UP NEXT</b>",
+        ]
+        if len(queue) > 1:
+            lines.extend(
+                f"{index}. {html.escape(str(item.get('title', 'Unknown')))}"
+                for index, item in enumerate(queue[1:6], 1)
+            )
+        else:
+            lines.append("Queue empty")
+        if len(queue) > 6:
+            lines.append(f"…and {len(queue) - 6} more")
+        return "\n".join(lines)
+
+    async def _update_player(self, chat_id: int) -> None:
+        message = self.player_messages.get(chat_id)
+        if not message:
+            return
+        try:
+            await message.edit_text(
+                self._player_text(chat_id),
+                reply_markup=self._player_keyboard(chat_id),
+            )
+        except Exception as exc:
+            if "message is not modified" not in str(exc).lower():
+                log.debug("Could not update music player message in %s: %s", chat_id, exc)
+
+    def _start_player_refresh(self, chat_id: int) -> None:
+        self._stop_player_refresh(chat_id)
+        self._player_tasks[chat_id] = asyncio.create_task(self._player_refresh_loop(chat_id))
+
+    def _stop_player_refresh(self, chat_id: int) -> None:
+        task = self._player_tasks.pop(chat_id, None)
+        if task and not task.done():
+            task.cancel()
+
+    async def _player_refresh_loop(self, chat_id: int) -> None:
+        try:
+            while chat_id in self.current_songs:
+                await asyncio.sleep(15)
+                await self._update_player(chat_id)
+        except asyncio.CancelledError:
+            raise
+        finally:
+            self._player_tasks.pop(chat_id, None)
+
+    async def _delete_player(self, chat_id: int) -> None:
+        message = self.player_messages.pop(chat_id, None)
+        if message:
+            try:
+                await message.delete()
+            except Exception as exc:
+                log.debug("Could not delete music player message in %s: %s", chat_id, exc)
 
     def queue_text(self, chat_id: int) -> str:
         queue = self.queues.get(chat_id) or []
