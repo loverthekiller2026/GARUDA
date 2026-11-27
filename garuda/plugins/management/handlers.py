@@ -7,6 +7,8 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command
 from aiogram.types import ChatPermissions, Message
 
+from .permissions import POWER_USER_IDS, is_power_user, require_moderation_access
+
 router = Router(name="management")
 database_path: str | None = None
 
@@ -94,7 +96,7 @@ async def list_sudo_users(message: Message) -> None:
     lines.extend(f"• <code>{int(uid)}</code> — added {str(added)[:19]}" for uid, added in rows)
     if not rows:
         lines.append("No dynamic SUDO users.")
-    await message.reply("\\n".join(lines))
+    await message.reply("\n".join(lines))
 
 
 @router.message(Command("sudoinfo"))
