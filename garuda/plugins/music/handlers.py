@@ -89,6 +89,40 @@ async def play_command(message: Message) -> None:
 
 
 
+@router.message(Command("stream"))
+async def stream_command(message: Message) -> None:
+    if message.chat.type not in {"group", "supergroup"}:
+        await message.answer("⚠️ Live stream group voice chat-ൽ മാത്രം ഉപയോഗിക്കാം.")
+        return
+    if not await _admin_only(message):
+        return
+    source_url = (message.text or "").partition(" ")[2].strip()
+    if not source_url:
+        await message.reply(
+            "📡 <b>Live Stream</b>\\n"
+            "ഉപയോഗം: <code>/stream https://live-stream-url</code>\\n"
+            "YouTube Live page അല്ലെങ്കിൽ direct HLS/MP4 stream URL നൽകാം."
+        )
+        return
+    status = await message.reply("📡 Live stream resolve ചെയ്യുന്നു…")
+    try:
+        service = _service()
+        service.bot = message.bot
+        live = await service.resolve_live_stream(source_url)
+        await service.play_live_stream(message.chat.id, live)
+        if message.chat.id not in service.player_messages:
+            await service.attach_player_message(message.chat.id, status)
+        else:
+            await status.delete()
+            await service._update_player(message.chat.id)
+    except Exception as exc:
+        log.exception("Live stream request failed")
+        await _edit_status_or_reply(
+            status, message,
+            f"❌ Live stream start ചെയ്യാനായില്ല: <code>{html.escape(str(exc)[:220])}</code>"
+        )
+
+
 @router.callback_query(F.data.startswith("music:"))
 async def music_player_callback(callback: CallbackQuery) -> None:
     if not callback.message or not callback.data:
@@ -127,6 +161,9 @@ async def music_player_callback(callback: CallbackQuery) -> None:
         elif action == "video":
             await service.switch_current_to_video(chat_id)
             await callback.answer("Switched to video in the voice chat.")
+        elif action == "stream_mode":
+            mode = await service.toggle_live_stream_mode(chat_id)
+            await callback.answer("Switched to " + ("video" if mode == "video" else "audio") + " mode.")
         else:
             await callback.answer("Unknown player action.", show_alert=True)
     except Exception as exc:
