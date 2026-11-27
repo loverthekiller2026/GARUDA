@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 
+from ..config import Settings
+
 # slug, button title, commands, explanation
 COMMAND_CATALOG: tuple[tuple[str, str, str, str], ...] = (
     ("management", "🛡 Management", "/ban · /unban · /mute · /unmute · /kick · /purge\n/promote · /demote · /warn · /warnings · /resetwarns\n/gban · /ungban · /gbanlist", "Group moderation. Admin, SUDO or hardcoded Power User access is required for eligible commands. Promotion/demotion remains restricted to group admins and hardcoded Power Users."),
@@ -21,6 +23,17 @@ COMMAND_CATALOG: tuple[tuple[str, str, str, str], ...] = (
     ("general", "⚙️ General & Owner", "/start · /help · /commands · /about · /ping\n/restart · /redeploy (bot owner only)", "Basic bot commands. Railway restart and redeploy are available only to the configured bot owner."),
 )
 
+
+def build_support_buttons() -> list[InlineKeyboardButton]:
+    settings = Settings()
+    buttons = []
+    if settings.support_group_url:
+        buttons.append(InlineKeyboardButton(text="👥 Support Group", url=settings.support_group_url))
+    if settings.support_channel_url:
+        buttons.append(InlineKeyboardButton(text="📢 Support Channel", url=settings.support_channel_url))
+    return buttons
+
+
 def build_plugin_help_keyboard() -> InlineKeyboardMarkup:
     rows = []
     for index in range(0, len(COMMAND_CATALOG), 2):
@@ -29,7 +42,11 @@ def build_plugin_help_keyboard() -> InlineKeyboardMarkup:
             for entry in COMMAND_CATALOG[index:index + 2]
         ]
         rows.append(row)
+    support_buttons = build_support_buttons()
+    if support_buttons:
+        rows.append(support_buttons)
     return InlineKeyboardMarkup(inline_keyboard=rows)
+
 
 def build_plugin_help_text() -> str:
     return (
@@ -37,6 +54,7 @@ def build_plugin_help_text() -> str:
         "━━━━━━━━━━━━━━━━━━━━\n"
         "Choose a plugin below to view its commands and usage."
     )
+
 
 def build_plugin_detail(slug: str) -> str | None:
     for entry_slug, title, commands, description in COMMAND_CATALOG:
@@ -48,6 +66,7 @@ def build_plugin_detail(slug: str) -> str | None:
                 f"{description}"
             )
     return None
+
 
 def build_plugin_back_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
