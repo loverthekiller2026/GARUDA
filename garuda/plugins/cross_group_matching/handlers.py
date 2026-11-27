@@ -51,7 +51,6 @@ async def _set_tracking(chat_id: int, enabled: bool) -> None:
         if not enabled:
             await db.execute("DELETE FROM crossmatch_members WHERE chat_id=?", (chat_id,))
         await db.commit()
-    return UNHANDLED
 
 
 async def _send_report_chunks(bot, chat_id: int, report: str) -> None:
@@ -230,3 +229,4 @@ async def track_observed_group_members(message: Message):
             (message.chat.id, user.id, user.first_name or "", user.last_name or "", user.username or ""),
         )
         await db.commit()
+    return UNHANDLED
