@@ -1,7 +1,6 @@
 from .base import Plugin, PluginInfo
 
-# Product scope: all 13 user-approved plugins. Registry entries are intentionally
-# not advertised as implemented until their handlers and tests are complete.
+# Product scope: approved GARUDA plugins.
 PLUGIN_CATALOG = (
     PluginInfo("management", "Management", "Ban, unban, mute, unmute, kick, gban, purge, promote and demote."),
     PluginInfo("music", "Music", "Shruthi API-based YouTube search, extraction, downloads and voice-chat playback; karaoke and Kerala Malayalam radio."),
@@ -16,4 +15,5 @@ PLUGIN_CATALOG = (
     PluginInfo("anti_fraud", "AI Anti-Fraud & Scam Detector", "Detect suspicious links, scams and impersonation."),
     PluginInfo("smart_poll", "Smart Poll & Election", "Polls, voting and election workflows."),
     PluginInfo("help_desk", "Help Desk & Ticket System", "Private support tickets and admin replies."),
+    PluginInfo("cross_group_matching", "Cross-Group Member Matching", "Owner-only comparison of members observed in two opted-in groups."),
 )
