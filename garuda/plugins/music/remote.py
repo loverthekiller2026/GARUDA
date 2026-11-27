@@ -73,6 +73,14 @@ async def _bot_is_in_group(bot, chat_id: int) -> bool:
 
 
 async def _user_can_control(bot, user_id: int, chat_id: int) -> bool:
+    if not database_path:
+        return False
+    async with aiosqlite.connect(database_path) as db:
+        cursor = await db.execute(
+            "SELECT 1 FROM remote_control_groups WHERE chat_id=?", (chat_id,)
+        )
+        if await cursor.fetchone() is None:
+            return False
     if not await _bot_is_in_group(bot, chat_id):
         return False
     if is_power_user(user_id):
