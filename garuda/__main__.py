@@ -44,6 +44,8 @@ from .plugins.games import handlers as games_handlers
 from .plugins.sm_feed import router as sm_feed_router
 from .plugins.sm_feed import handlers as sm_feed_handlers
 from .plugins.sm_feed import SMFeedService
+from .plugins.cross_group_matching import router as cross_group_matching_router
+from .plugins.cross_group_matching import handlers as cross_group_matching_handlers
 
 
 async def main() -> None:
@@ -80,6 +82,7 @@ async def main() -> None:
     dispatcher.include_router(global_bans_router)
     dispatcher.include_router(games_router)
     dispatcher.include_router(sm_feed_router)
+    dispatcher.include_router(cross_group_matching_router)
     register_plugins(dispatcher)
 
     music_runtime.music_service = MusicService(settings)
@@ -102,6 +105,7 @@ async def main() -> None:
     games_handlers.database_path = settings.database_path
     sm_feed_service = SMFeedService(bot, settings.database_path, settings)
     sm_feed_handlers.sm_feed_service = sm_feed_service
+    cross_group_matching_handlers.database_path = settings.database_path
 
     async def on_startup() -> None:
         try:
