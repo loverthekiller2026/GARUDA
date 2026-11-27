@@ -31,13 +31,91 @@ async def _target(message: Message) -> int | None:
 
 
 async def _guard(message: Message) -> bool:
-    if message.chat.type == "private":
-        await message.answer("⚠️ ഈ command group-ൽ മാത്രം ഉപയോഗിക്കാം.")
-        return False
-    if not await _is_admin(message):
-        await message.reply("⛔ ഈ command ഉപയോഗിക്കാൻ group admin ആയിരിക്കണം.")
+    return await require_moderation_access(message, database_path)
+
+
+async def _power_user_only(message: Message) -> bool:
+    if not message.from_user or not is_power_user(message.from_user.id):
+        await message.reply("⛔ ഈ command hardcoded GARUDA Power Users-ന് മാത്രം.")
         return False
     return True
+
+
+@router.message(Command("addsudo"))
+async def add_sudo_user(message: Message) -> None:
+    if not await _power_user_only(message):
+        return
+    parts = (message.text or "").split(maxsplit=1)
+    if len(parts) != 2 or not parts[1].strip().isdigit():
+        await message.reply("ഉപയോഗം: <code>/addsudo USER_ID</code>")
+        return
+    target = int(parts[1].strip())
+    if target <= 0:
+        await message.reply("❌ Valid Telegram user ID നൽകുക.")
+        return
+    if is_power_user(target):
+        await message.reply("ℹ️ ഈ user ഇതിനകം immutable Power User ആണ്.")
+        return
+    async with aiosqlite.connect(database_path or "/data/garuda.sqlite3") as db:
+        cursor = await db.execute(
+            "INSERT OR IGNORE INTO sudo_users(user_id, added_by) VALUES(?, ?)",
+            (target, message.from_user.id),
+        )
+        await db.commit()
+    await message.reply("✅ SUDO user ചേർത്തു." if cursor.rowcount else "ℹ️ ഈ user ഇതിനകം SUDO ആണ്.")
+
+
+@router.message(Command("delsudo"))
+async def delete_sudo_user(message: Message) -> None:
+    if not await _power_user_only(message):
+        return
+    parts = (message.text or "").split(maxsplit=1)
+    if len(parts) != 2 or not parts[1].strip().isdigit():
+        await message.reply("ഉപയോഗം: <code>/delsudo USER_ID</code>")
+        return
+    target = int(parts[1].strip())
+    if is_power_user(target):
+        await message.reply("⛔ Hardcoded Power User-നെ command വഴി remove ചെയ്യാൻ കഴിയില്ല.")
+        return
+    async with aiosqlite.connect(database_path or "/data/garuda.sqlite3") as db:
+        cursor = await db.execute("DELETE FROM sudo_users WHERE user_id=?", (target,))
+        await db.commit()
+    await message.reply("🗑️ SUDO user നീക്കി." if cursor.rowcount else "ℹ️ ഈ user SUDO list-ൽ ഇല്ല.")
+
+
+@router.message(Command("sudolist"))
+async def list_sudo_users(message: Message) -> None:
+    if not await _power_user_only(message):
+        return
+    async with aiosqlite.connect(database_path or "/data/garuda.sqlite3") as db:
+        cursor = await db.execute("SELECT user_id, added_at FROM sudo_users ORDER BY added_at DESC")
+        rows = await cursor.fetchall()
+    lines = ["🛡️ <b>GARUDA SUDO Users</b>", "Immutable Power Users: <b>3</b>"]
+    lines.extend(f"• <code>{int(uid)}</code> — added {str(added)[:19]}" for uid, added in rows)
+    if not rows:
+        lines.append("No dynamic SUDO users.")
+    await message.reply("\\n".join(lines))
+
+
+@router.message(Command("sudoinfo"))
+async def sudo_user_info(message: Message) -> None:
+    if not await _power_user_only(message):
+        return
+    parts = (message.text or "").split(maxsplit=1)
+    if len(parts) != 2 or not parts[1].strip().isdigit():
+        await message.reply("ഉപയോഗം: <code>/sudoinfo USER_ID</code>")
+        return
+    target = int(parts[1].strip())
+    if is_power_user(target):
+        await message.reply(f"⭐ <code>{target}</code> — immutable Power User")
+        return
+    async with aiosqlite.connect(database_path or "/data/garuda.sqlite3") as db:
+        cursor = await db.execute("SELECT added_by, added_at FROM sudo_users WHERE user_id=?", (target,))
+        row = await cursor.fetchone()
+    if row:
+        await message.reply(f"🛡️ <code>{target}</code> — SUDO\nAdded by: <code>{int(row[0])}</code>\nAt: {row[1]}")
+    else:
+        await message.reply(f"ℹ️ <code>{target}</code> SUDO അല്ല.")
 
 
 async def _run(message: Message, operation, success: str) -> None:
