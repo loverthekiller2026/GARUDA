@@ -47,6 +47,7 @@ class MusicService:
         self._ignore_stream_end_until: dict[int, float] = {}
         self.current_songs: dict[int, dict] = {}
         self.current_radio: dict[int, dict] = {}
+        self.live_streams: dict[int, dict] = {}
         self.radio_return: dict[int, dict] = {}
         self.player_messages: dict[int, Any] = {}
         self._player_tasks: dict[int, asyncio.Task] = {}
@@ -351,6 +352,121 @@ class MusicService:
             if "already" not in error and "groupcall_already_started" not in error:
                 raise
 
+
+    @staticmethod
+    def _build_live_stream(stream_url: str, mode: str) -> MediaStream:
+        """Build an audio-only or audio+video PyTgCalls stream from one live URL."""
+        if mode == "video":
+            return MediaStream(
+                stream_url,
+                audio_parameters=AudioQuality.HIGH,
+                video_parameters=VideoQuality.HD_720p,
+            )
+        return MediaStream(
+            stream_url,
+            audio_parameters=AudioQuality.HIGH,
+            video_flags=MediaStream.Flags.IGNORE,
+        )
+
+    @staticmethod
+    def _extract_live_stream_sync(source_url: str) -> dict:
+        """Resolve supported live-page URLs to a playable muxed media URL."""
+        from yt_dlp import YoutubeDL
+
+        options = {
+            "format": "best[acodec!=none][vcodec!=none]/best",
+            "quiet": True,
+            "no_warnings": True,
+            "noplaylist": True,
+            "socket_timeout": 25,
+            "retries": 2,
+            "js_runtimes": {"deno": {}},
+        }
+        with YoutubeDL(options) as downloader:
+            info = downloader.extract_info(source_url, download=False)
+        if not info:
+            raise RuntimeError("ഈ URL-ൽ playable live stream കണ്ടെത്താനായില്ല.")
+        media_url = info.get("url")
+        selected = info
+        if not media_url:
+            formats = [
+                item for item in (info.get("formats") or [])
+                if item.get("url") and item.get("acodec") not in (None, "none")
+            ]
+            muxed = [item for item in formats if item.get("vcodec") not in (None, "none")]
+            candidates = muxed or formats
+            if not candidates:
+                raise RuntimeError("ഈ live source-ൽ playable audio/video format ലഭ്യമല്ല.")
+            selected = max(candidates, key=lambda item: (item.get("height") or 0, item.get("tbr") or 0))
+            media_url = selected["url"]
+        has_video = selected.get("vcodec") not in (None, "none")
+        if selected is info and info.get("formats"):
+            has_video = has_video or any(
+                item.get("vcodec") not in (None, "none") and item.get("acodec") not in (None, "none")
+                for item in info["formats"]
+            )
+        return {
+            "url": media_url,
+            "title": info.get("title") or info.get("fulltitle") or "Live Stream",
+            "has_video": bool(has_video),
+        }
+
+    async def resolve_live_stream(self, source_url: str) -> dict:
+        parsed = urlparse(source_url)
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
+            raise ValueError("Valid public HTTP(S) live-stream URL നൽകുക.")
+        path = parsed.path.lower()
+        direct_extensions = (".m3u8", ".mpd", ".mp4", ".m4v", ".webm", ".ts", ".mp3", ".aac", ".ogg", ".m4a")
+        if path.endswith(direct_extensions):
+            audio_only = path.endswith((".mp3", ".aac", ".ogg", ".m4a"))
+            return {"url": source_url, "title": parsed.hostname, "has_video": not audio_only}
+        return await asyncio.to_thread(self._extract_live_stream_sync, source_url)
+
+    async def play_live_stream(self, chat_id: int, stream: dict) -> None:
+        """Start a live stream in video mode; the player can switch to audio."""
+        if not self.calls:
+            raise RuntimeError("Music assistant is not running.")
+        if not stream.get("has_video"):
+            raise RuntimeError("ഈ live source audio-only ആണ്; video mode ലഭ്യമല്ല.")
+        self._cancel_empty_queue(chat_id)
+        self._stop_player_refresh(chat_id)
+        self.generations[chat_id] = self.generations.get(chat_id, 0) + 1
+        self._ignore_stream_end_until[chat_id] = float("inf")
+        self.queues.pop(chat_id, None)
+        self.current_songs.pop(chat_id, None)
+        self.current_radio.pop(chat_id, None)
+        self.radio_return.pop(chat_id, None)
+        live = {**stream, "mode": "video"}
+        self.live_streams[chat_id] = live
+        self.playing.add(chat_id)
+        try:
+            media = self._build_live_stream(live["url"], "video")
+            try:
+                await self.calls.play(chat_id, media)
+            except NoActiveGroupCall:
+                await self._ensure_voice_chat(chat_id)
+                await self.calls.play(chat_id, media)
+            self._ignore_stream_end_until[chat_id] = time.monotonic() + 3.0
+            await self._update_player(chat_id)
+            log.info("Live stream started in %s: %s", chat_id, live.get("title"))
+        except Exception:
+            self.live_streams.pop(chat_id, None)
+            self.playing.discard(chat_id)
+            raise
+
+    async def toggle_live_stream_mode(self, chat_id: int) -> str:
+        live = self.live_streams.get(chat_id)
+        if not live or not self.calls:
+            raise RuntimeError("ഈ group-ൽ live stream play ചെയ്യുന്നില്ല.")
+        target = "audio" if live.get("mode") == "video" else "video"
+        if target == "video" and not live.get("has_video"):
+            raise RuntimeError("ഈ live source-ൽ video track ലഭ്യമല്ല.")
+        await self.calls.play(chat_id, self._build_live_stream(live["url"], target))
+        self._ignore_stream_end_until[chat_id] = time.monotonic() + 3.0
+        live["mode"] = target
+        await self._update_player(chat_id)
+        return target
+
     @staticmethod
     def _build_stream(media_path: str, song: dict) -> MediaStream:
         """Build the VC stream: only /vplay includes video; /gplay is audio-only."""
@@ -497,6 +613,7 @@ class MusicService:
                 log.debug("Finished stream file retained in cache: %s", path)
         self.playing.discard(chat_id)
         self.current_songs.pop(chat_id, None)
+        self.live_streams.pop(chat_id, None)
         self._play_started_at.pop(chat_id, None)
         self._paused_at.pop(chat_id, None)
         try:
@@ -632,6 +749,7 @@ class MusicService:
         self.queues.pop(chat_id, None)
         self.current_songs.pop(chat_id, None)
         self.current_radio.pop(chat_id, None)
+        self.live_streams.pop(chat_id, None)
         self.radio_return.pop(chat_id, None)
         self.playing.discard(chat_id)
         await self._delete_player(chat_id)
@@ -731,6 +849,17 @@ class MusicService:
         await self._update_player(chat_id)
 
     def _player_keyboard(self, chat_id: int) -> InlineKeyboardMarkup:
+        live = self.live_streams.get(chat_id)
+        if live:
+            switch_label = "🔊 Switch to Audio" if live.get("mode") == "video" else "🎥 Switch to Video"
+            return InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text=switch_label, callback_data=f"music:stream_mode:{chat_id}")],
+                [
+                    InlineKeyboardButton(text="⏸ Pause", callback_data=f"music:pause:{chat_id}"),
+                    InlineKeyboardButton(text="▶️ Resume", callback_data=f"music:resume:{chat_id}"),
+                    InlineKeyboardButton(text="⏹ Stop", callback_data=f"music:stop:{chat_id}"),
+                ],
+            ])
         return InlineKeyboardMarkup(inline_keyboard=[
             [
                 InlineKeyboardButton(text="▶️ Play", callback_data=f"music:play:{chat_id}"),
@@ -759,6 +888,15 @@ class MusicService:
         song = self.current_songs.get(chat_id)
         queue = self.queues.get(chat_id) or []
         radio = self.current_radio.get(chat_id)
+        live = self.live_streams.get(chat_id)
+        if live:
+            mode_label = "🎥 VIDEO + AUDIO" if live.get("mode") == "video" else "🔊 AUDIO ONLY"
+            return (
+                "📡 <b>GARUDA LIVE STREAM</b>\\n"
+                "━━━━━━━━━━━━━━━━━━━━\\n"
+                f"🔴 LIVE · {mode_label}\\n"
+                f"<b>{html.escape(str(live.get('title', 'Live Stream')))}</b>"
+            )
         if radio:
             return (
                 "📻 <b>GARUDA MUSIC PLAYER</b>\n"
