@@ -3,7 +3,6 @@ from __future__ import annotations
 import html
 import logging
 import re
-from urllib.parse import urlparse
 
 import aiosqlite
 from aiogram import F, Router
@@ -56,7 +55,7 @@ async def _set_tracking(chat_id: int, enabled: bool) -> None:
 async def _send_report_chunks(bot, chat_id: int, report: str) -> None:
     chunk = ""
     for line in report.splitlines():
-        candidate = f"{chunk}\\n{line}" if chunk else line
+        candidate = f"{chunk}\n{line}" if chunk else line
         if len(candidate) > 3800 and chunk:
             await bot.send_message(chat_id, chunk, disable_web_page_preview=True)
             chunk = line
