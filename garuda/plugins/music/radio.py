@@ -47,3 +47,23 @@ RADIO_STATIONS: dict[str, dict[str, str]] = {
         "url": "https://radio.wavespb.com/live/ad3a8436a329e2d6/ad3a8436a329e2d6.m3u8",
     },
 }
+
+# Stations carried over from the companion Vc-Radio project.
+RADIO_STATIONS.update({
+    "club_fm": {
+        "name": "94.3 Club FM",
+        "url": "https://listen.openstream.co/4635/audio",
+    },
+    "nammude_radio": {
+        "name": "Nammude Radio",
+        "url": "https://stream.nammuderadio.com/nammude-radio-dallas.mp3",
+    },
+    "ente_radio": {
+        "name": "Ente Radio 91.2",
+        "url": "https://cast1.my-control-panel.com/proxy/enteradio/stream",
+    },
+    "akasavani_101_9": {
+        "name": "Akasavani 101.9",
+        "url": "https://d1cvqgmbcpg5yn.cloudfront.net/6ff13de7ea9b53d7/6ff13de7ea9b53d7.m3u8",
+    },
+})
