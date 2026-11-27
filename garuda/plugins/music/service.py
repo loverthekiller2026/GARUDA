@@ -373,9 +373,8 @@ class MusicService:
             video_flags=MediaStream.Flags.IGNORE,
         )
 
-    @staticmethod
-    def _extract_live_stream_sync(source_url: str) -> dict:
-        """Resolve supported live-page URLs to a playable muxed media URL."""
+    def _extract_live_stream_sync(self, source_url: str) -> dict:
+        """Resolve a live-page URL, using optional Railway YouTube cookies."""
         from yt_dlp import YoutubeDL
 
         options = {
@@ -387,8 +386,38 @@ class MusicService:
             "retries": 2,
             "js_runtimes": {"deno": {}},
         }
-        with YoutubeDL(options) as downloader:
-            info = downloader.extract_info(source_url, download=False)
+
+        # Railway cannot use --cookies-from-browser because no browser profile
+        # exists in the container. Accept a Netscape-format cookie export from
+        # the YOUTUBE_COOKIES secret and keep its temporary file private.
+        cookie_text = getattr(self.settings, "youtube_cookies", None)
+        cookie_path: str | None = None
+        try:
+            if cookie_text and cookie_text.strip():
+                self.download_dir.mkdir(parents=True, exist_ok=True)
+                with tempfile.NamedTemporaryFile(
+                    mode="w",
+                    encoding="utf-8",
+                    newline="",
+                    prefix=".yt-live-cookies-",
+                    suffix=".txt",
+                    dir=self.download_dir,
+                    delete=False,
+                ) as cookie_file:
+                    cookie_file.write(cookie_text.strip() + "\n")
+                    cookie_path = cookie_file.name
+                os.chmod(cookie_path, 0o600)
+                options["cookiefile"] = cookie_path
+
+            with YoutubeDL(options) as downloader:
+                info = downloader.extract_info(source_url, download=False)
+        finally:
+            if cookie_path:
+                try:
+                    os.unlink(cookie_path)
+                except FileNotFoundError:
+                    pass
+
         if not info:
             raise RuntimeError("ഈ URL-ൽ playable live stream കണ്ടെത്താനായില്ല.")
         media_url = info.get("url")

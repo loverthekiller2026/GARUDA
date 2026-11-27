@@ -682,3 +682,53 @@ def test_live_stream_resolver_accepts_direct_video_and_audio_urls():
         assert audio["url"].endswith("live.mp3")
 
     asyncio.run(run())
+
+
+
+def test_live_stream_resolver_passes_railway_youtube_cookies_and_cleans_temp_file(tmp_path, monkeypatch):
+    import os
+    import sys
+    import types
+    from types import SimpleNamespace
+
+    captured = {}
+
+    class FakeYoutubeDL:
+        def __init__(self, options):
+            captured["options"] = options
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def extract_info(self, url, download=False):
+            cookie_path = captured["options"]["cookiefile"]
+            assert os.path.isfile(cookie_path)
+            captured["cookie_content"] = open(cookie_path, encoding="utf-8").read()
+            assert url == "https://www.youtube.com/live/abcdefghijk"
+            assert download is False
+            return {
+                "url": "https://cdn.example.com/live.m3u8",
+                "title": "Test Live",
+                "vcodec": "avc1",
+                "acodec": "aac",
+            }
+
+    monkeypatch.setitem(sys.modules, "yt_dlp", types.SimpleNamespace(YoutubeDL=FakeYoutubeDL))
+    settings = SimpleNamespace(
+        music_download_dir=str(tmp_path / "music"),
+        youtube_cookies="# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tCONSENT\tYES+1",
+    )
+    service = MusicService(settings)
+
+    result = service._extract_live_stream_sync("https://www.youtube.com/live/abcdefghijk")
+
+    assert result == {
+        "url": "https://cdn.example.com/live.m3u8",
+        "title": "Test Live",
+        "has_video": True,
+    }
+    assert captured["cookie_content"].startswith("# Netscape HTTP Cookie File")
+    assert not os.path.exists(captured["options"]["cookiefile"])
