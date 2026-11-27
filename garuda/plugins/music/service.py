@@ -467,9 +467,9 @@ class MusicService:
                 if queue and queue[0] is song:
                     queue.pop(0)
                 self.playing.discard(chat_id)
-                # Do not strand later tracks when one download/stream fails.
-                if self.queues.get(chat_id):
-                    asyncio.create_task(self._retry_queue(chat_id))
+                # Retry the remaining queue, resume a suspended radio station,
+                # or schedule the empty-queue voice-chat exit after a failed track.
+                asyncio.create_task(self._retry_queue(chat_id))
                 raise
 
     async def _retry_queue(self, chat_id: int) -> None:
