@@ -159,8 +159,8 @@ async def music_player_callback(callback: CallbackQuery) -> None:
             await service.stop_chat(chat_id)
             await callback.answer("Playback stopped.")
         elif action == "video":
-            await service.switch_current_to_video(chat_id)
-            await callback.answer("Switched to video in the voice chat.")
+            mode = await service.toggle_current_media_mode(chat_id)
+            await callback.answer("Switched to " + mode + " in the voice chat.")
         elif action == "stream_mode":
             mode = await service.toggle_live_stream_mode(chat_id)
             await callback.answer("Switched to " + ("video" if mode == "video" else "audio") + " mode.")
