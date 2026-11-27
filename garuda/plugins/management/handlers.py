@@ -7,7 +7,7 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command
 from aiogram.types import ChatPermissions, Message
 
-from .permissions import POWER_USER_IDS, is_power_user, require_moderation_access
+from .permissions import is_power_user, require_moderation_access
 
 router = Router(name="management")
 database_path: str | None = None
@@ -34,6 +34,18 @@ async def _target(message: Message) -> int | None:
 
 async def _guard(message: Message) -> bool:
     return await require_moderation_access(message, database_path)
+
+
+async def _guard_admin_or_power(message: Message) -> bool:
+    if message.chat.type not in {"group", "supergroup"}:
+        await message.reply("⚠️ ഈ command group-ൽ മാത്രം ഉപയോഗിക്കാം.")
+        return False
+    if message.from_user and is_power_user(message.from_user.id):
+        return True
+    if not await _is_admin(message):
+        await message.reply("⛔ ഈ command group admin അല്ലെങ്കിൽ hardcoded Power User-ന് മാത്രം. SUDO-യ്ക്ക് promote/demote അനുമതിയില്ല.")
+        return False
+    return True
 
 
 async def _power_user_only(message: Message) -> bool:
@@ -220,7 +232,7 @@ async def purge_messages(message: Message) -> None:
 
 @router.message(Command("promote"))
 async def promote_user(message: Message) -> None:
-    if not await _guard(message):
+    if not await _guard_admin_or_power(message):
         return
     target = await _target(message)
     if not target:
@@ -237,7 +249,7 @@ async def promote_user(message: Message) -> None:
 
 @router.message(Command("demote"))
 async def demote_user(message: Message) -> None:
-    if not await _guard(message):
+    if not await _guard_admin_or_power(message):
         return
     target = await _target(message)
     if not target:
