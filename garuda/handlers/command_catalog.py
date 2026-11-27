@@ -8,7 +8,7 @@ COMMAND_CATALOG: tuple[tuple[str, str, str, str], ...] = (
     ("music", "🎵 Music", "/play · /vplay · /gplay · /pause · /resume · /skip · /stop\n/queue · /download · /karaoke · /radio", "Search and play music, manage the voice-chat queue, download audio and use radio. Playback controls in groups are restricted to authorized users."),
     ("vc", "🔊 VC Management", "/vcguard on|off|status\n/vcguard action warn|ban", "Configure voice-chat participant protection and choose whether violators receive a warning or ban."),
     ("spam", "🧹 Spam Words", "/spamfilter on|off|status\n/addbadword WORD · /delbadword WORD · /badwords", "Enable the group word filter and manage its blocked-word list."),
-    ("welcome", "👋 Welcome & Goodbye", "/setwelcome TEXT · /setgoodbye TEXT\n/welcome on|off|status · /goodbye on|off|status", "Customize automatic welcome and goodbye messages."),
+    ("welcome", "👋 Welcome &amp; Goodbye", "/setwelcome TEXT · /setgoodbye TEXT\n/welcome on|off|status · /goodbye on|off|status", "Customize automatic welcome and goodbye messages."),
     ("polls", "🗳 Smart Poll & Election", "/poll QUESTION | OPTION A | OPTION B\n/election QUESTION | OPTION A | OPTION B\n/pollinfo · /pollclose", "Create and manage polls and elections in your group."),
     ("tickets", "🎫 Help Desk", "/ticket MESSAGE · /mytickets\n/ticketmsg · /ticketreply · /ticketclose\n/ticketsetup (bot owner only)", "Users can open support tickets in the bot's DM. Initial support-group setup is bot-owner-only."),
     ("inactive", "👥 Inactive Members", "/inactive on|off|status · /inactive check", "Configure inactive-member monitoring and run a manual inactivity check."),
