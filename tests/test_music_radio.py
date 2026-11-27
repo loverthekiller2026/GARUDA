@@ -473,6 +473,8 @@ def test_empty_queue_exit_leaves_voice_chat_after_configured_timeout():
     async def run():
         service = MusicService(SimpleNamespace(
             music_download_dir="./data/music",
+            shruthi_api_url="https://api.shrutibots.in",
+            shruthi_api_key=None,
             music_empty_queue_timeout=0,
         ))
         left = []
