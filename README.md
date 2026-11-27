@@ -156,6 +156,7 @@ query parameter names:
 - YouTube search: `py-yt-search` (YouTube only)
 - Audio: `GET {SHRUTHI_API_URL}/download?url={video_id}&type=audio&api_key={key}`
 - Video: `GET {SHRUTHI_API_URL}/download?url={video_id}&type=video&api_key={key}`
+- Live streams: the currently documented Shruthi API contract exposes finite audio/video downloads only; it does not expose a live manifest/stream-resolution endpoint. `/stream` therefore resolves live URLs with yt-dlp directly and uses `YOUTUBE_COOKIES` when YouTube requires authentication.
 - Voice playback: Pyrogram StringSession + PyTgCalls
 - Commands: `/play`, `/vplay`, `/gplay`, `/stream`, `/download`, `/karaoke`, `/radio`, `/stations`, `/addstation Name | URL`, `/nowplaying`, `/stopradio`, `/pause`, `/resume`, `/skip`, `/stop`, `/queue`\n\n- Built-in Kerala radio stations plus the Club FM, Nammude Radio, Ente Radio and Akasavani presets from `Vc-Radio`.
 - Group admins can add custom stations with `/addstation Name | https://stream-url`; stations are stored in SQLite and survive redeploys when the Railway `/data` volume is mounted.
