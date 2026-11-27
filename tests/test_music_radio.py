@@ -272,7 +272,7 @@ def test_music_shutdown_leaves_active_calls_without_global_stop_method():
     from types import SimpleNamespace
 
     async def run():
-        service = MusicService(SimpleNamespace(music_download_dir="./data/music"))
+        service = MusicService(SimpleNamespace(music_download_dir="./data/music", shruthi_api_url="https://api.shrutibots.in", shruthi_api_key=None))
         calls = SimpleNamespace()
         left = []
 
@@ -493,7 +493,7 @@ def test_player_message_is_edited_with_controls_and_queue():
     from types import SimpleNamespace
 
     async def run():
-        service = MusicService(SimpleNamespace(music_download_dir="./data/music"))
+        service = MusicService(SimpleNamespace(music_download_dir="./data/music", shruthi_api_url="https://api.shrutibots.in", shruthi_api_key=None))
         message = SimpleNamespace()
         message.edits = []
 
@@ -540,7 +540,7 @@ def test_video_button_switches_current_audio_to_video_stream():
     from types import SimpleNamespace
 
     async def run():
-        service = MusicService(SimpleNamespace(music_download_dir="./data/music"))
+        service = MusicService(SimpleNamespace(music_download_dir="./data/music", shruthi_api_url="https://api.shrutibots.in", shruthi_api_key=None))
         song = {"title": "Current song", "url": "https://youtube.com/watch?v=dQw4w9WgXcQ"}
         service.current_songs[-100123] = song
         service.calls = SimpleNamespace(play=lambda chat_id, stream: asyncio.sleep(0))
