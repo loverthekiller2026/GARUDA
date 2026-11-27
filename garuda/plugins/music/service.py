@@ -530,7 +530,35 @@ class MusicService:
             log.info("Radio started in %s: %s", chat_id, station_name)
         except Exception:
             self.playing.discard(chat_id)
+            self.current_radio.pop(chat_id, None)
             raise
+
+    async def restart_current(self, chat_id: int) -> None:
+        song = self.current_songs.get(chat_id)
+        if not song or not self.calls:
+            raise RuntimeError("No current song is available to play.")
+        was_paused = chat_id in self._paused_at
+        if not was_paused:
+            await self.calls.pause(chat_id)
+            self._paused_at[chat_id] = time.monotonic()
+        try:
+            media_path = await self.resolve(song)
+            self._ignore_stream_end_until[chat_id] = time.monotonic() + 3.0
+            await self.calls.play(chat_id, self._build_stream(media_path, song))
+        except Exception:
+            if not was_paused:
+                try:
+                    await self.calls.resume(chat_id)
+                except Exception:
+                    log.exception("Could not resume playback after restart failed in %s", chat_id)
+                self._paused_at.pop(chat_id, None)
+                self._play_started_at[chat_id] = time.monotonic()
+            raise
+        song["file_path"] = media_path
+        self._play_started_at[chat_id] = time.monotonic()
+        self._position_offset[chat_id] = 0.0
+        self._paused_at.pop(chat_id, None)
+        await self._update_player(chat_id)
 
     async def pause(self, chat_id: int) -> None:
         if not self.calls:
