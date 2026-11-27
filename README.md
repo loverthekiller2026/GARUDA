@@ -157,7 +157,7 @@ query parameter names:
 - Audio: `GET {SHRUTHI_API_URL}/download?url={video_id}&type=audio&api_key={key}`
 - Video: `GET {SHRUTHI_API_URL}/download?url={video_id}&type=video&api_key={key}`
 - Voice playback: Pyrogram StringSession + PyTgCalls
-- Commands: `/play`, `/vplay`, `/gplay`, `/download`, `/karaoke`, `/radio`, `/stations`, `/addstation Name | URL`, `/nowplaying`, `/stopradio`, `/pause`, `/resume`, `/skip`, `/stop`, `/queue`\n\n- Built-in Kerala radio stations plus the Club FM, Nammude Radio, Ente Radio and Akasavani presets from `Vc-Radio`.
+- Commands: `/play`, `/vplay`, `/gplay`, `/stream`, `/download`, `/karaoke`, `/radio`, `/stations`, `/addstation Name | URL`, `/nowplaying`, `/stopradio`, `/pause`, `/resume`, `/skip`, `/stop`, `/queue`\n\n- Built-in Kerala radio stations plus the Club FM, Nammude Radio, Ente Radio and Akasavani presets from `Vc-Radio`.
 - Group admins can add custom stations with `/addstation Name | https://stream-url`; stations are stored in SQLite and survive redeploys when the Railway `/data` volume is mounted.
 - `/stations` lists built-in and custom stations; `/radio <id/name/URL>` plays or switches; `/nowplaying` shows the live station; `/stopradio` stops radio without disconnecting the userbot from the voice chat.
 
@@ -178,6 +178,7 @@ also be present in the group. Keep the StringSession and API key private.
 ### Additional Music commands
 
 - `/play <song or YouTube URL>` — audio-only playback in the group voice chat.
+- `/stream <live URL>` — start a supported live source in the voice chat with video and audio; use the player button to switch to audio-only or back to video. YouTube Live page URLs and direct HLS/MP4 URLs are supported when the source exposes a compatible stream.
 - `/vplay <song or YouTube URL>` — audio + video playback in the group voice chat.
 - `/gplay <song or YouTube URL>` — send a native Telegram video message to the group and stream that video's audio only into the voice chat. The group video is posted when its queue item starts; Telegram members use the native video player independently. `/gplay` uploads group videos through the Pyrogram assistant account (not the bot account) and accepts files up to 300 MB; the assistant account must be a member of the group.
 - `/download <song or YouTube URL>` — search YouTube and send the extracted audio file to the group.
