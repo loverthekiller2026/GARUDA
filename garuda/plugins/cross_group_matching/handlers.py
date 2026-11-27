@@ -53,6 +53,19 @@ async def _set_tracking(chat_id: int, enabled: bool) -> None:
         await db.commit()
 
 
+async def _send_report_chunks(bot, chat_id: int, report: str) -> None:
+    chunk = ""
+    for line in report.splitlines():
+        candidate = f"{chunk}\\n{line}" if chunk else line
+        if len(candidate) > 3800 and chunk:
+            await bot.send_message(chat_id, chunk, disable_web_page_preview=True)
+            chunk = line
+        else:
+            chunk = candidate
+    if chunk:
+        await bot.send_message(chat_id, chunk, disable_web_page_preview=True)
+
+
 async def _tracking_enabled(chat_id: int) -> bool:
     async with aiosqlite.connect(database_path) as db:
         cursor = await db.execute(
@@ -182,7 +195,7 @@ async def crossmatch_command(message: Message) -> None:
             "tracking was enabled. It is not a complete Telegram member-list scan.</i>"
         )
         report = "\n".join(lines)
-        await message.bot.send_message(settings.log_group_id, report, disable_web_page_preview=True)
+        await _send_report_chunks(message.bot, settings.log_group_id, report)
         await message.reply(
             f"✅ Matching complete. <b>{len(matches)}</b> common observed members found. "
             "Detailed report log group-ലേക്ക് അയച്ചു."
