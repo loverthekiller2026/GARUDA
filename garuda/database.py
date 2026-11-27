@@ -148,7 +148,7 @@ CREATE TABLE IF NOT EXISTS music_radio_stations (
   added_by INTEGER,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
-CREATE TABLE IF NOT EXISTS plugin_settings (
+CREATE TABLE IF NOT EXISTS remote_control_groups (\n  chat_id INTEGER PRIMARY KEY,\n  title TEXT NOT NULL,\n  enabled_by INTEGER NOT NULL,\n  enabled_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n);\nCREATE TABLE IF NOT EXISTS plugin_settings (
   chat_id INTEGER NOT NULL,
   plugin TEXT NOT NULL,
   setting TEXT NOT NULL,
