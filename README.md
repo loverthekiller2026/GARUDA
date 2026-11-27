@@ -99,8 +99,7 @@ Create a Railway project from this GitHub repository and deploy from **main**. I
 | `RAILWAY_SERVICE_ID` | Railway controls | The GARUDA bot service ID (not the SQLite/database service). |
 | `RAILWAY_ENVIRONMENT_ID` | Railway controls | The Railway environment ID containing the GARUDA bot service. |
 | `DATABASE_PATH` (or `DATABASE`) | Yes on Railway | Set `/data/garuda.sqlite3`. `DATABASE_PATH` is preferred; `DATABASE` is accepted as an alias if that is the variable name you already use. If both are set, `DATABASE_PATH` wins. Attach a Railway Volume mounted at `/data`; without persistent storage SQLite data can be lost when the container is replaced. |
-| `LOG_LEVEL` | Optional | Usually `INFO`; use `DEBUG` only temporarily for troubleshooting. |
-| `LOG_GROUP_ID` | Optional | Numeric Telegram group/supergroup ID (usually starts with `-100`). Add GARUDA to that group and allow it to send messages. Sends only selected security/activity events (BAN, GBAN, MUTE, `/start`, and bot-added-to-group) to that group. Other application logs remain in Railway stdout. Leave empty to disable Telegram activity notifications. |
+| `LOG_LEVEL` | Optional | Usually `INFO`; use `DEBUG` only temporarily for troubleshooting. |\n| `LOG_GROUP_ID` | Optional | Numeric Telegram group/supergroup ID (usually starts with `-100`). Add GARUDA to that group and allow it to send messages. Sends only selected security/activity events (BAN, GBAN, MUTE, `/start`, and bot-added-to-group) to that group. Other application logs remain in Railway stdout. Leave empty to disable Telegram activity notifications. |
 | `START_IMAGE_URL` | Optional | Direct, publicly accessible image URL shown with `/start` in private chat. |
 | `PING_IMAGE_URL` | Optional | Direct, publicly accessible image URL shown with `/ping`. |
 | `HELP_IMAGE_URL` | Optional | Direct, publicly accessible image URL shown with `/help` in private and group chats. |
@@ -111,8 +110,7 @@ Create a Railway project from this GitHub repository and deploy from **main**. I
 | `SMFEED_INSTAGRAM_ACCESS_TOKEN` | SM Feed | Instagram User access token for the connected Professional (Business/Creator) account, with `instagram_business_basic`. This reads media from the authorized account, not arbitrary personal accounts. |
 | `SMFEED_FACEBOOK_PAGE_ACCESS_TOKEN` | SM Feed | Page access token from a Meta app; reading Page-owned feed posts requires `pages_read_engagement`, `pages_read_user_content`, and the required Page task/access. Public Pages you do not manage require Meta's Page Public Content Access feature. |
 | `META_GRAPH_API_VERSION` | SM Feed | Meta Graph API version; default `v27.0`. |
-| `MUSIC_EMPTY_QUEUE_TIMEOUT` | Optional Music | Seconds to wait after the music queue becomes empty before the userbot leaves the voice chat. Default `60`; set `0` to leave immediately. If radio was playing before a song request, the station resumes when the song queue finishes. |
-| `YOUTUBE_COOKIES` | Optional Music fallback | Netscape-format cookie export contents for yt-dlp when YouTube blocks unauthenticated requests. Store as a Railway secret; cookies expire and may need replacement. |
+| `MUSIC_EMPTY_QUEUE_TIMEOUT` | Optional Music | Seconds to wait after the music queue becomes empty before the userbot leaves the voice chat. Default `60`; set `0` to leave immediately. If radio was playing before a song request, the station resumes when the song queue finishes. |\n| `YOUTUBE_COOKIES` | Optional Music fallback | Netscape-format cookie export contents for yt-dlp when YouTube blocks unauthenticated requests. Store as a Railway secret; cookies expire and may need replacement. |
 | `PYROGRAM_API_ID` | Music + VC Guard | Get your own Telegram API ID at **https://my.telegram.org** under API development tools. |
 | `PYROGRAM_API_HASH` | Music + VC Guard | The API hash shown beside the API ID at **https://my.telegram.org**. Treat it as a secret. |
 | `PYROGRAM_SESSION_STRING` | Music + VC Guard | Generate a Pyrogram StringSession locally with a trusted session generator using your own Telegram account. Put the resulting string directly into Railway Variables. Never share it; it grants access to that Telegram account. |
@@ -126,11 +124,7 @@ Create a Railway project from this GitHub repository and deploy from **main**. I
 - Generate the session locally, keep it private, and add it directly to Railway Variables. Never commit it to GitHub.
 - The current Music implementation uses the Shruthi `/download` endpoint and its `url`, `type`, and `api_key` query parameters as found in the supplied ShizuMusic implementation. Keep the key only in Railway Variables; never hardcode it or commit it.
 
-### Central Telegram log group
-
-Set `LOG_GROUP_ID` to a private Telegram group/supergroup ID to receive only selected activity notifications: successful `/ban`, `/gban`, and `/mute` actions (including the actor, target user, and group), users who send `/start` to GARUDA, and who added GARUDA to a group. Ordinary `INFO`, `DEBUG`, `WARNING`, and error logs are not forwarded to Telegram; they remain available in Railway/container stdout. Add the bot to the log group and allow it to send messages. Activity notifications use a bounded queue so Telegram delivery does not block bot operation.
-
-### Owner-only Railway commands
+### Central Telegram log group\n\nSet `LOG_GROUP_ID` to a private Telegram group/supergroup ID to receive only selected activity notifications: successful `/ban`, `/gban`, and `/mute` actions (including the actor, target user, and group), users who send `/start` to GARUDA, and who added GARUDA to a group. Ordinary `INFO`, `DEBUG`, `WARNING`, and error logs are not forwarded to Telegram; they remain available in Railway/container stdout. Add the bot to the log group and allow it to send messages. Activity notifications use a bounded queue so Telegram delivery does not block bot operation.\n\n### Owner-only Railway commands
 
 - `/restart` — restart the existing GARUDA deployment without rebuilding it.
 - `/redeploy` — create a new deployment using the service's currently configured source/commit.
@@ -167,9 +161,7 @@ query parameter names:
 - Audio: `GET {SHRUTHI_API_URL}/download?url={video_id}&type=audio&api_key={key}`
 - Video: `GET {SHRUTHI_API_URL}/download?url={video_id}&type=video&api_key={key}`
 - Voice playback: Pyrogram StringSession + PyTgCalls
-- Commands: `/play`, `/vplay`, `/gplay`, `/stream`, `/download`, `/karaoke`, `/radio`, `/stations`, `/addstation Name | URL`, `/nowplaying`, `/stopradio`, `/pause`, `/resume`, `/skip`, `/stop`, `/queue`
-
-- Built-in Kerala radio stations plus the Club FM, Nammude Radio, Ente Radio and Akasavani presets from `Vc-Radio`.
+- Commands: `/play`, `/vplay`, `/gplay`, `/stream`, `/download`, `/karaoke`, `/radio`, `/stations`, `/addstation Name | URL`, `/nowplaying`, `/stopradio`, `/pause`, `/resume`, `/skip`, `/stop`, `/queue`\n\n- Built-in Kerala radio stations plus the Club FM, Nammude Radio, Ente Radio and Akasavani presets from `Vc-Radio`.
 - Group admins can add custom stations with `/addstation Name | https://stream-url`; stations are stored in SQLite and survive redeploys when the Railway `/data` volume is mounted.
 - `/stations` lists built-in and custom stations; `/radio <id/name/URL>` plays or switches; `/nowplaying` shows the live station; `/stopradio` stops radio without disconnecting the userbot from the voice chat.
 
