@@ -46,6 +46,9 @@ from .plugins.games import handlers as games_handlers
 from .plugins.sm_feed import router as sm_feed_router
 from .plugins.sm_feed import handlers as sm_feed_handlers
 from .plugins.sm_feed import SMFeedService
+from .plugins.join_safety import router as join_safety_router
+from .plugins.join_safety import handlers as join_safety_handlers
+from .plugins.join_safety.service import ProfileImageModerator
 
 
 async def main() -> None:
@@ -83,6 +86,7 @@ async def main() -> None:
     dispatcher.include_router(global_bans_router)
     dispatcher.include_router(games_router)
     dispatcher.include_router(sm_feed_router)
+    dispatcher.include_router(join_safety_router)
     register_plugins(dispatcher)
 
     music_runtime.music_service = MusicService(settings)
@@ -106,6 +110,12 @@ async def main() -> None:
     games_handlers.database_path = settings.database_path
     sm_feed_service = SMFeedService(bot, settings.database_path, settings)
     sm_feed_handlers.sm_feed_service = sm_feed_service
+    join_safety_handlers.database_path = settings.database_path
+    join_safety_handlers.image_moderator = ProfileImageModerator(
+        settings.profile_safety_api_url,
+        settings.profile_safety_api_key,
+        settings.profile_safety_model,
+    )
 
     async def on_startup() -> None:
         try:
