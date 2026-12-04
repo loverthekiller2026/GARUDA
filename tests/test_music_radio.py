@@ -443,6 +443,9 @@ def test_music_queue_hands_off_from_radio_and_resumes_station():
         played = []
 
         class FakeMediaStream:
+            class Flags:
+                IGNORE = "ignore"
+
             def __init__(self, url, **kwargs):
                 self.url = url
                 self.kwargs = kwargs
@@ -563,7 +566,7 @@ def test_player_video_button_toggles_audio_to_video_and_back():
         assert second_mode == "audio"
         assert song["video"] is False
         assert song["file_path"] == "/tmp/audio.mp4"
-        assert [stream[1] for _, stream in played] == [
+        assert [stream for _, stream in played] == [
             ("video", "/tmp/video.mp4"),
             ("audio", "/tmp/audio.mp4"),
         ]
