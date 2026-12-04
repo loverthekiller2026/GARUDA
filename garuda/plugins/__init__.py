@@ -16,4 +16,5 @@ PLUGIN_CATALOG = (
     PluginInfo("anti_fraud", "AI Anti-Fraud & Scam Detector", "Detect suspicious links, scams and impersonation."),
     PluginInfo("smart_poll", "Smart Poll & Election", "Polls, voting and election workflows."),
     PluginInfo("help_desk", "Help Desk & Ticket System", "Private support tickets and admin replies."),
+    PluginInfo("join_safety", "Join Request & Profile Safety", "Screen join requests and profile metadata; optional image moderation and privacy advisories."),
 )
