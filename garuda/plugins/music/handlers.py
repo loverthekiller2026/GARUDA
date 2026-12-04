@@ -309,13 +309,13 @@ async def _find_radio_station(argument: str) -> dict | None:
     station = RADIO_STATIONS.get(value.lower())
     if station:
         return {"name": station["name"], "url": station["url"]}
+    parsed = urlparse(value)
+    if parsed.scheme in {"http", "https"} and parsed.hostname and not parsed.username and not parsed.password:
+        return {"name": "Custom stream", "url": value}
     custom = await _custom_radio_stations()
     for item in custom:
         if value == item["id"] or value.casefold() == item["name"].casefold():
             return item
-    parsed = urlparse(value)
-    if parsed.scheme in {"http", "https"} and parsed.hostname and not parsed.username and not parsed.password:
-        return {"name": "Custom stream", "url": value}
     return None
 
 
