@@ -128,16 +128,18 @@ async def screen_join_request(request: ChatJoinRequest) -> None:
             log.exception("Failed to decline join request chat_id=%s user_id=%s", request.chat.id, user.id)
         return
 
+    # Telegram's temporary user_chat_id is guaranteed only while the request is
+    # pending. Send the advisory immediately before approval so delivery is possible.
+    # Face presence is only a privacy cue; it does NOT prove a photo is original.
+    if assessment and assessment.available and assessment.human_face_present:
+        try:
+            await request.bot.send_message(request.user_chat_id, PRIVACY_WARNING)
+        except Exception:
+            log.info("Could not deliver profile privacy notice to user_id=%s", user.id)
+
     try:
         await request.approve()
         log.info("Join request approved: chat_id=%s user_id=%s", request.chat.id, user.id)
     except Exception:
         log.exception("Failed to approve join request chat_id=%s user_id=%s", request.chat.id, user.id)
         return
-
-    # Face presence is only a privacy cue; it does NOT prove a photo is original.
-    if assessment and assessment.available and assessment.human_face_present:
-        try:
-            await request.bot.send_message(request.user_chat_id, PRIVACY_WARNING)
-        except Exception:
-            log.info("Could not deliver profile privacy notice to user_id=%s after approval", user.id)
