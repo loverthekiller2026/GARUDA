@@ -380,3 +380,12 @@ Group admin commands:
 - `/smfeed list`, `/smfeed on`, `/smfeed off`
 
 GARUDA checks for new posts every 90 seconds and posts newly detected items only; adding a source records its latest item first, so it does not backfill old posts. Each platform credential is configured once per Railway service and can be used for multiple subscribed groups. The Instagram token must belong to the professional account whose numeric ID is added. The Facebook token must be authorized to read the Page whose ID is added. Meta may require app review/Advanced Access for use beyond app-role/test accounts; credentials and permissions must be approved by the platform owner. YouTube API quota limits apply.
+
+
+## Join Request & Profile Safety
+
+Enable the feature separately in each group with /joinsafety on. Use /joinsafety status to inspect its state and /joinsafety off to disable it. GARUDA must be a group administrator with the Invite Users permission, and the group must use join-request invite links.
+
+The plugin declines requests with explicit adult terms in the profile name/username, blank names, or a small set of obvious machine-like name patterns. This is a conservative heuristic, not identity verification; unfamiliar names alone are not rejected. Optional vision screening can inspect the latest profile photo for clearly explicit content and visible human faces. To enable it, configure PROFILE_SAFETY_API_URL, PROFILE_SAFETY_API_KEY, and PROFILE_SAFETY_MODEL with a vision-capable OpenAI-compatible provider. Images are sent to that provider, so review its privacy and retention terms. Without these variables, only text checks run.
+
+When a visible human face is detected with sufficient confidence, GARUDA attempts to send a privacy advisory after approving the request. Face detection cannot determine whether a photo is an original camera photo, stolen, or AI-generated. The warning is precautionary, not an accusation. If the vision service is unavailable or returns an error, the plugin does not reject a request based on the image alone.
