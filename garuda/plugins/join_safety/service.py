@@ -13,7 +13,7 @@ log = logging.getLogger(__name__)
 ADULT_TERMS = {
     "porn", "porno", "xxx", "sexchat", "sexvideo", "nudes", "nude",
     "onlyfans", "hentai", "blowjob", "escort", "sexygirl", "sexylady",
-    "adultchat", "18plus", "18+", "nsfw", "മുതിർന്നവർക്കുള്ള",
+    "adult", "adultchat", "sex", "sexy", "erotic", "pornhub", "18plus", "18+", "nsfw", "മുതിർന്നവർക്കുള്ള",
 }
 
 
