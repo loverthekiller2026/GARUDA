@@ -114,8 +114,7 @@ async def screen_join_request(request: ChatJoinRequest) -> None:
 
     if reject_reason:
         try:
-            await request.decline()
-            log.info("Join request declined: chat_id=%s user_id=%s reason=%s", request.chat.id, user.id, reject_reason)
+            # The temporary user_chat_id is valid while the request is pending.
             try:
                 await request.bot.send_message(
                     request.user_chat_id,
@@ -124,6 +123,8 @@ async def screen_join_request(request: ChatJoinRequest) -> None:
                 )
             except Exception:
                 pass
+            await request.decline()
+            log.info("Join request declined: chat_id=%s user_id=%s reason=%s", request.chat.id, user.id, reject_reason)
         except Exception:
             log.exception("Failed to decline join request chat_id=%s user_id=%s", request.chat.id, user.id)
         return
