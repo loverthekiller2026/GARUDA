@@ -40,8 +40,8 @@ class MusicService:
         self.generations: dict[int, int] = {}
         self.locks: dict[int, asyncio.Lock] = {}
         self.download_dir = Path(settings.music_download_dir)
-        self.api_url = settings.shruthi_api_url.rstrip("/")
-        self.api_key = settings.shruthi_api_key
+        self.api_url = getattr(settings, "shruthi_api_url", "https://api.shrutibots.in").rstrip("/")
+        self.api_key = getattr(settings, "shruthi_api_key", None)
         self._cache: dict[str, str] = {}
         self._prefetch_tasks: dict[str, asyncio.Task] = {}
         self._ignore_stream_end_until: dict[int, float] = {}
@@ -153,12 +153,12 @@ class MusicService:
             "retries": 2,
             "fragment_retries": 2,
             "socket_timeout": 30,
+            "js_runtimes": {"deno": {}},
         }
         if kind == "video":
             # /gplay and /vplay need a Telegram-compatible MP4 container.
             options.update({
                 "format": "best[ext=mp4]/bestvideo*+bestaudio/best[ext=mp4]",
-                "js_runtimes": {"deno": {}},
                 "merge_output_format": "mp4",
             })
         else:
