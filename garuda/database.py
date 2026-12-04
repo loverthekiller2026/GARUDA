@@ -154,6 +154,12 @@ CREATE TABLE IF NOT EXISTS remote_control_groups (
   enabled_by INTEGER NOT NULL,
   enabled_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS join_safety_settings (
+  chat_id INTEGER PRIMARY KEY,
+  enabled INTEGER NOT NULL DEFAULT 0,
+  updated_by INTEGER,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS plugin_settings (
   chat_id INTEGER NOT NULL,
   plugin TEXT NOT NULL,
