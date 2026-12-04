@@ -86,6 +86,7 @@ The repository contains the application foundation, SQLite initialization, a pri
 12. `anti_fraud/` — AI scam and fraud detection
 13. `smart_poll/` — polls and elections
 14. `help_desk/` — support tickets
+15. `join_safety/` — join-request screening and profile privacy checks
 
 ## Railway deployment variables
 
