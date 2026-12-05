@@ -10,6 +10,7 @@ COMMAND_CATALOG: tuple[tuple[str, str, str, str], ...] = (
     ("music", "🎵 Music", "Music · Video · Radio", "Open the Music, Video or Radio command section."),
     ("vc", "🔊 VC Management", "/vcguard on|off|status\n/vcguard action warn|ban", "Configure voice-chat participant protection and choose whether violators receive a warning or ban."),
     ("spam", "🧹 Spam Words", "/spamfilter on|off|status\n/addbadword WORD · /delbadword WORD · /badwords", "Enable the group word filter and manage its blocked-word list."),
+    ("security", "🛡 Group Security", "/security on|off|status\n/security flood on|off\n/security raid on|off\n/security captcha on|off", "Configure anti-flood rate limiting, automatic raid lockdown and CAPTCHA verification for new members."),
     ("welcome", "👋 Welcome &amp; Goodbye", "/setwelcome TEXT · /setgoodbye TEXT\n/welcome on|off|status · /goodbye on|off|status", "Customize automatic welcome and goodbye messages."),
     ("polls", "🗳 Smart Poll & Election", "/poll QUESTION | OPTION A | OPTION B\n/election QUESTION | OPTION A | OPTION B\n/pollinfo · /pollclose", "Create and manage polls and elections in your group."),
     ("joinsafety", "🛡 Join Safety", "/joinsafety on|off|status", "Screen join requests for explicit profile text and suspicious name patterns. Optional vision screening can inspect profile photos and send privacy advisories.") ,
