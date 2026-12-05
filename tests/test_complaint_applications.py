@@ -61,7 +61,16 @@ def test_guided_application_pdf_requires_applicant_confirmation(tmp_path, monkey
 
         start = FakeMessage(bot, 111, 555, "/complaint")
         await handlers.start_complaint(start)
-        assert "1/8" in start.answers[0]
+        assert start.answers and "ഏത് രീതിയിൽ" in start.answers[0]
+        mode_callback = SimpleNamespace(
+            message=start, data="complaint:mode:named",
+            from_user=SimpleNamespace(id=555), answers=[],
+        )
+        async def mode_answer(text="", **kwargs):
+            mode_callback.answers.append(text)
+        mode_callback.answer = mode_answer
+        await handlers.choose_complaint_mode(mode_callback)
+        assert "1/8" in start.answers[-1]
 
         values = [
             "Test Applicant", "+91 9876543210", "Punalur, Kerala",
@@ -156,3 +165,83 @@ def test_only_support_admin_can_reject_and_applicant_is_notified(tmp_path, monke
         assert edited
 
     asyncio.run(run())
+
+
+
+def test_anonymous_report_hides_applicant_identity_from_support_group(tmp_path, monkeypatch):
+    async def run():
+        db_path = str(tmp_path / "garuda.sqlite3")
+        await Database(db_path).initialize()
+        async with aiosqlite.connect(db_path) as db:
+            await db.execute(
+                "INSERT INTO plugin_settings(chat_id, plugin, setting, value) VALUES(0, 'help_desk', 'support_group_id', '-100123')"
+            )
+            await db.commit()
+        monkeypatch.setattr(handlers, "database_path", db_path)
+        monkeypatch.setattr(handlers, "support_channel_url", None)
+        bot = FakeBot()
+        applicant = FakeMessage(bot, 111, 555, "/complaint")
+        await handlers.start_complaint(applicant)
+
+        mode = SimpleNamespace(
+            message=applicant,
+            data="complaint:mode:anonymous",
+            from_user=SimpleNamespace(id=555),
+            answers=[],
+        )
+        async def mode_answer(text="", **kwargs):
+            mode.answers.append(text)
+        mode.answer = mode_answer
+        await handlers.choose_complaint_mode(mode)
+        assert "Anonymous mode" in applicant.answers[-1]
+        assert "1/6" in applicant.answers[-1]
+
+        answers = [
+            "Town centre only", "Harassment report", "2026-12-03",
+            "A person has repeatedly sent threatening messages. No names or phone numbers included.",
+            "Please investigate confidentially", "അതെ",
+        ]
+        for index, value in enumerate(answers):
+            msg = FakeMessage(bot, 111, 555, value, message_id=30 + index)
+            await handlers.collect_answer(msg)
+
+        preview = FakeMessage(bot, 111, 555, "/previewcomplaint")
+        await handlers.preview_complaint(preview)
+        document = preview.documents[0][0]
+        pdf_bytes = document.data
+        assert b"ANONYMOUS" in pdf_bytes
+        assert b"555" not in pdf_bytes
+
+        callback_message = SimpleNamespace(
+            chat=SimpleNamespace(id=111, type="private"),
+            answer=preview.answer,
+            edit_reply_markup=lambda **kwargs: asyncio.sleep(0),
+        )
+        callback = SimpleNamespace(
+            message=callback_message,
+            data="complaint:verify:1",
+            from_user=SimpleNamespace(id=555, full_name="Private Applicant Name"),
+            bot=bot,
+            answers=[],
+        )
+        async def callback_answer(text="", **kwargs):
+            callback.answers.append(text)
+        callback.answer = callback_answer
+        await handlers.authority_case_action(callback)
+
+        case_card = bot.sent[0][1]
+        assert "Anonymous report" in case_card
+        assert "Private Applicant Name" not in case_card
+        assert "555" not in case_card
+        assert "Telegram ID" not in case_card
+        assert len(bot.copied) == 1
+        async with aiosqlite.connect(db_path) as db:
+            cursor = await db.execute(
+                "SELECT status, is_anonymous FROM complaint_cases WHERE case_id=1"
+            )
+            row = await cursor.fetchone()
+            assert row == ("submitted", 1)
+
+    asyncio.run(run())
+
+
