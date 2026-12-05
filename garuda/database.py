@@ -160,6 +160,7 @@ CREATE TABLE IF NOT EXISTS complaint_cases (
   support_chat_id INTEGER NOT NULL,
   subject TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'draft',
+  is_anonymous INTEGER NOT NULL DEFAULT 0,
   action_details TEXT,
   acted_by INTEGER,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -209,5 +210,9 @@ class Database:
         Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         async with aiosqlite.connect(self.path) as db:
             await db.executescript(SCHEMA)
+            cursor = await db.execute('PRAGMA table_info(complaint_cases)')
+            complaint_columns = {row[1] for row in await cursor.fetchall()}
+            if 'is_anonymous' not in complaint_columns:
+                await db.execute('ALTER TABLE complaint_cases ADD COLUMN is_anonymous INTEGER NOT NULL DEFAULT 0')
             await db.commit()
 
