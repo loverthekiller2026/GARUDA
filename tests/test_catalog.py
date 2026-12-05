@@ -1,6 +1,6 @@
 from garuda.plugins import PLUGIN_CATALOG
 
-def test_all_fifteen_registered_plugins_are_catalogued():
+def test_all_sixteen_registered_plugins_are_catalogued():
     assert len(PLUGIN_CATALOG) == 16
     assert len({plugin.key for plugin in PLUGIN_CATALOG}) == 16
 
