@@ -17,5 +17,6 @@ PLUGIN_CATALOG = (
     PluginInfo("smart_poll", "Smart Poll & Election", "Polls, voting and election workflows."),
     PluginInfo("help_desk", "Help Desk & Ticket System", "Private support tickets and admin replies."),
     PluginInfo("join_safety", "Join Request & Profile Safety", "Screen join requests and profile metadata; optional image moderation and privacy advisories."),
+    PluginInfo("group_security", "Group Security", "Anti-flood rate limiting, automatic anti-raid lockdown and new-member CAPTCHA verification."),
     PluginInfo("complaint_applications", "Complaint & Application Management", "Private PDF applications with up to three evidence screenshots and support-admin review."),
 )
