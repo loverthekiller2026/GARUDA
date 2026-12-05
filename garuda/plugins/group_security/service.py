@@ -31,6 +31,8 @@ def should_trigger_raid(join_timestamps: list[float], *, now: float | None = Non
 
 @dataclass(frozen=True)
 class CaptchaChallenge:
+    left: int
+    right: int
     answer: int
     options: tuple[int, int, int]
 
@@ -43,9 +45,9 @@ def create_captcha(rng: random.Random | None = None) -> CaptchaChallenge:
     options = {answer}
     while len(options) < 3:
         options.add(answer + source.choice((-3, -2, -1, 1, 2, 3)))
-    return CaptchaChallenge(answer=answer, options=tuple(source.sample(sorted(options), 3)))
+    return CaptchaChallenge(left=left, right=right, answer=answer, options=tuple(source.sample(sorted(options), 3)))
 
 
 def captcha_question(challenge: CaptchaChallenge) -> str:
     # The question is deliberately simple; the answer/options are stored per user.
-    return f"What is the sum? Choose the correct answer: {challenge.answer}"
+    return f"What is {challenge.left} + {challenge.right}? Choose the correct answer:"
