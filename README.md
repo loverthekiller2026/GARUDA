@@ -96,6 +96,7 @@ Create a Railway project from this GitHub repository and deploy from **main**. I
 |---|---|---|
 | `BOT_TOKEN` | Yes | Create a bot with Telegram's official **@BotFather** using `/newbot`, then copy its API token. |
 | `BOT_OWNER_ID` | Required for owner controls and Help Desk setup | Your numeric Telegram user ID. Only this owner can use `/restart` and `/redeploy` from groups or bot DM, and set the global support group with `/ticketsetup`. Obtain it from a trusted Telegram ID utility bot and verify the returned ID. |
+| `SUPPORT_GROUP_ID` | Optional lifecycle alerts | Numeric ID of the support group where GARUDA posts `BOT ONLINE` startup diagnostics and a `RESTARTING` notice before owner-triggered Railway restarts. Add GARUDA to the group and allow it to send messages. |
 | `RAILWAY_API_TOKEN` | Railway controls | A Railway Project Token scoped to the GARUDA environment; keep it secret. It permits deployment operations for that environment. |
 | `RAILWAY_SERVICE_ID` | Railway controls | The GARUDA bot service ID (not the SQLite/database service). |
 | `RAILWAY_ENVIRONMENT_ID` | Railway controls | The Railway environment ID containing the GARUDA bot service. |
