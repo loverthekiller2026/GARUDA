@@ -5,7 +5,7 @@ This plugin is opt-in per group. A group admin enables it with `/joinsafety on` 
 ## Join-request checks
 
 - Rejects a missing/blank name and a small set of obvious machine-like name patterns. It does not verify legal identity and does not reject a person merely because their name is unfamiliar.
-- Rejects explicit adult/sexual terms found in the profile name or username.
+- Rejects explicit adult/sexual terms found in the profile name or username. Matching is case-insensitive and supports Unicode text, including the configured Malayalam term.
 - If optional vision moderation is configured, checks the latest profile photo for clearly explicit sexual content. An image-only rejection requires a high confidence threshold; service errors do not reject the request.
 - Approves requests that pass the configured checks.
 - If a high-confidence visible human face is detected, GARUDA attempts to send a privacy advisory to Telegram's temporary `user_chat_id` immediately **before** approving the request. Telegram guarantees that temporary address only while the join request is pending, so delivery is best-effort and must happen before approval.
