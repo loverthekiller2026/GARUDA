@@ -7,6 +7,7 @@ from aiogram.enums import ParseMode
 
 from .config import Settings
 from .telegram_logging import TelegramLogHandler
+from .lifecycle import notify_startup
 from .database import Database
 from .handlers.start import router as start_router
 from .handlers.callbacks import router as callbacks_router
@@ -125,6 +126,7 @@ async def main() -> None:
         await vc_guard_service.start()
         await inactive_service.start()
         await sm_feed_service.start()
+        await notify_startup(bot, settings, len(dispatcher.sub_routers))
 
     async def on_shutdown() -> None:
         await sm_feed_service.stop()
