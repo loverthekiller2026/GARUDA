@@ -21,9 +21,9 @@ def contains_adult_text(*values: str | None) -> bool:
     for value in values:
         if not value:
             continue
-        normalized = re.sub(r"[\\W_]+", " ", value.casefold(), flags=re.UNICODE)
-        compact = re.sub(r"[\\W_]+", "", normalized, flags=re.UNICODE)
-        words = set(re.findall(r"[^\\W_]+", normalized, flags=re.UNICODE))
+        normalized = re.sub(r"[\W_]+", " ", value.casefold(), flags=re.UNICODE)
+        compact = re.sub(r"[\W_]+", "", normalized, flags=re.UNICODE)
+        words = set(re.findall(r"[^\W_]+", normalized, flags=re.UNICODE))
         if words & ADULT_TERMS:
             return True
         if any(term.replace(" ", "") in compact for term in ADULT_TERMS if len(term) >= 5):
