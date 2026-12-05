@@ -227,6 +227,24 @@ Group admins can configure a separate blocked-word list for each group:
 When enabled, messages containing an exact normalized blocked word or phrase are deleted. Admin messages and slash commands are exempt. The bot needs message-delete permission. This is a configurable phrase filter, not an AI moderation classifier; evasive spellings and context-dependent meanings may not be detected correctly.
 
 
+
+## Group Security (Anti-Flood, Anti-Raid & CAPTCHA)
+
+Enable the protections separately in each group with `/security on`. Use `/security status` to inspect them, or `/security off` to disable all three.
+
+Commands:
+- `/security on|off|status`
+- `/security flood on|off`
+- `/security raid on|off`
+- `/security captcha on|off`
+
+Default behavior:
+- **Anti-Flood:** seven messages from one non-privileged member within eight seconds triggers message deletion and a 30-second restriction.
+- **Anti-Raid:** eight joins within ten seconds triggers a five-minute group messaging lockdown. GARUDA stores the original default permissions and restores them automatically.
+- **CAPTCHA:** each new non-bot member is restricted until they solve a simple arithmetic challenge. They have two minutes and three attempts; timeout or repeated failure removes the member.
+
+GARUDA must be an administrator with **Delete Messages**, **Restrict Members**, and **Manage Chat Permissions** permissions. Telegram must deliver `chat_member` updates, which requires administrator status. Keep the Railway SQLite volume mounted so pending CAPTCHA and lockdown state can be recovered after a restart. Thresholds are fixed defaults in this release. This is automated mitigation, not a substitute for human admins; test in a private group first.
+
 ## Welcome & Goodbye (Plugin 10)
 
 Group admins can configure custom member join/leave messages:
