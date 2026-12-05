@@ -162,6 +162,12 @@ async def collect_evidence(message: Message) -> None:
     await message.reply(f"🖼️ Evidence screenshot ലഭിച്ചു ({count + 1}/3).")
 
 
+def _action_only_keyboard(case_id: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="⚖️ Record action", callback_data=f"complaint:action:{case_id}")]
+    ])
+
+
 @router.message(Command("submitcomplaint"))
 async def submit_complaint(message: Message) -> None:
     if message.chat.type != "private" or not message.from_user:
@@ -181,6 +187,14 @@ async def submit_complaint(message: Message) -> None:
         await message.answer("⚠️ Submit ചെയ്യുന്നതിന് മുമ്പ് PDF application അയയ്ക്കണം.")
         return
     support_chat_id = int((await _case(case_id))[2])
+    # Mark submitted before exposing action buttons so an immediate admin click
+    # cannot race the status update after the support message is posted.
+    async with aiosqlite.connect(database_path) as db:
+        await db.execute(
+            "UPDATE complaint_cases SET status='submitted', updated_at=CURRENT_TIMESTAMP WHERE case_id=?",
+            (case_id,),
+        )
+        await db.commit()
     try:
         sent = await message.bot.send_message(
             support_chat_id,
@@ -265,7 +279,8 @@ async def authority_case_action(callback: CallbackQuery) -> None:
     except Exception:
         pass
     try:
-        await callback.message.edit_reply_markup(reply_markup=None)
+        markup = _action_only_keyboard(case_id) if status == "accepted" else None
+        await callback.message.edit_reply_markup(reply_markup=markup)
     except Exception:
         pass
     await callback.answer(f"Case #{case_id}: {status_text}")
