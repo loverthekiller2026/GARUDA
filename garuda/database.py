@@ -193,6 +193,37 @@ CREATE TABLE IF NOT EXISTS join_safety_settings (
   updated_by INTEGER,
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS group_security_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  chat_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  message_id INTEGER NOT NULL,
+  created_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_group_security_messages_user_time
+  ON group_security_messages(chat_id, user_id, created_at);
+CREATE TABLE IF NOT EXISTS group_security_joins (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  chat_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  joined_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_group_security_joins_time
+  ON group_security_joins(chat_id, joined_at);
+CREATE TABLE IF NOT EXISTS group_security_captchas (
+  challenge_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  chat_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  answer INTEGER NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  expires_at REAL NOT NULL,
+  UNIQUE(chat_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS group_security_locks (
+  chat_id INTEGER PRIMARY KEY,
+  original_permissions TEXT NOT NULL,
+  unlock_at REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS plugin_settings (
   chat_id INTEGER NOT NULL,
   plugin TEXT NOT NULL,
