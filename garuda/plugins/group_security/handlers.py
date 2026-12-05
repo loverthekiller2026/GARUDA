@@ -145,13 +145,11 @@ async def _issue_captcha(update: ChatMemberUpdated) -> None:
             (update.chat.id, user.id, challenge.answer, expires_at),
         )
         await db.commit()
-        challenge_id = cursor.lastrowid
-        if not challenge_id:
-            cursor = await db.execute(
-                "SELECT challenge_id FROM group_security_captchas WHERE chat_id=? AND user_id=?",
-                (update.chat.id, user.id),
-            )
-            challenge_id = (await cursor.fetchone())[0]
+        cursor = await db.execute(
+            "SELECT challenge_id FROM group_security_captchas WHERE chat_id=? AND user_id=?",
+            (update.chat.id, user.id),
+        )
+        challenge_id = (await cursor.fetchone())[0]
 
     await update.bot.restrict_chat_member(
         update.chat.id,
