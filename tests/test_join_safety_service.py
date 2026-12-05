@@ -22,3 +22,5 @@ def test_explicit_terms_only():
     assert not contains_adult_text("Sussex")
     assert not contains_adult_text("Sexton")
     assert contains_adult_text("മുതിർന്നവർക്കുള്ള ഉള്ളടക്കം")
+    assert contains_adult_text("18+")
+    assert contains_adult_text("s.e.x.video")
