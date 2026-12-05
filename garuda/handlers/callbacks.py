@@ -67,13 +67,6 @@ SECTIONS = {
         "<code>/cards</code> — Blackjack against the dealer\n\n"
         "Multiplayer games use Telegram buttons. UNO hands are sent privately by DM; start GARUDA first. Chess promotions currently default to Queen."
     ),
-    "news": (
-        "🗞 <b>KERALA NEWS FEEDS</b>\n━━━━━━━━━━━━━━━━━━━━\n"
-        "<code>/news on</code> · <code>/news off</code> · <code>/news list</code>\n"
-        "<code>/news add https://.../rss.xml</code>\n"
-        "<code>/news remove https://.../rss.xml</code>\n\n"
-        "RSS headlines are checked every five minutes. Group admins manage subscriptions."
-    ),
     "about": (
         "ℹ️ <b>ABOUT GARUDA</b>\n━━━━━━━━━━━━━━━━━━━━\n"
         "GARUDA is a Python Telegram Group Manager Bot built for Railway with SQLite storage.\n\n"
