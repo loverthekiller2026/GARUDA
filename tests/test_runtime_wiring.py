@@ -34,8 +34,8 @@ def test_runtime_imports_all_plugin_routers():
 def test_plugin_catalog_has_unique_keys_and_registry_exposes_catalog():
     dispatcher = Dispatcher()
     register_plugins(dispatcher)
-    assert len(PLUGIN_CATALOG) == 14
-    assert len({item.key for item in PLUGIN_CATALOG}) == 14
+    assert len(PLUGIN_CATALOG) == 15
+    assert len({item.key for item in PLUGIN_CATALOG}) == 15
     assert dispatcher["plugin_catalog"] == PLUGIN_CATALOG
 
 
