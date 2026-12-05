@@ -3,6 +3,7 @@ from garuda.plugins.group_security.service import (
     FLOOD_MESSAGE_LIMIT,
     RAID_JOIN_LIMIT,
     create_captcha,
+    captcha_question,
     should_trigger_flood,
     should_trigger_raid,
 )
@@ -34,3 +35,10 @@ def test_captcha_has_three_distinct_options_and_one_answer():
     assert len(set(challenge.options)) == 3
     assert challenge.answer in challenge.options
     assert CAPTCHA_MAX_ATTEMPTS == 3
+
+
+def test_captcha_question_does_not_disclose_the_answer():
+    challenge = create_captcha()
+    question = captcha_question(challenge)
+    assert f"{challenge.left} + {challenge.right}" in question
+    assert str(challenge.answer) not in question
