@@ -40,7 +40,7 @@ async def notify_startup(bot: Bot, settings: Settings, plugin_count: int) -> Non
         "🦅 <b>GARUDA BOT ONLINE</b>\n"
         "━━━━━━━━━━━━━━━━━━━━\n"
         f"Database: <b>{database_status}</b>\n"
-        f"Plugin routers loaded: <b>{int(plugin_count)}</b>\n"
+        f"Routers registered: <b>{int(plugin_count)}</b>\n"
         f"Build / deployment: <code>{_deployment_label()}</code>\n"
         "Status: <b>Startup completed</b>"
     )
