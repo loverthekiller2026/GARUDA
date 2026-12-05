@@ -33,8 +33,7 @@ class FakeMessage:
         self.text = text
         self.message_id = message_id
         self.answers = []
-        self.document = None
-        self.photo = None
+        self.documents = []
 
     async def answer(self, text, **kwargs):
         self.answers.append(text)
@@ -42,8 +41,12 @@ class FakeMessage:
     async def reply(self, text, **kwargs):
         self.answers.append(text)
 
+    async def answer_document(self, document, **kwargs):
+        self.documents.append((document, kwargs))
+        return SimpleNamespace(message_id=700)
 
-def test_complaint_draft_accepts_one_pdf_and_three_evidence_photos(tmp_path, monkeypatch):
+
+def test_guided_application_pdf_requires_applicant_confirmation(tmp_path, monkeypatch):
     async def run():
         db_path = str(tmp_path / "garuda.sqlite3")
         await Database(db_path).initialize()
@@ -54,39 +57,63 @@ def test_complaint_draft_accepts_one_pdf_and_three_evidence_photos(tmp_path, mon
             await db.commit()
         monkeypatch.setattr(handlers, "database_path", db_path)
         monkeypatch.setattr(handlers, "support_channel_url", "https://t.me/support_channel")
-
         bot = FakeBot()
-        start = FakeMessage(bot, 111, 555, "/complaint Account issue")
+
+        start = FakeMessage(bot, 111, 555, "/complaint")
         await handlers.start_complaint(start)
-        assert "draft" in start.answers[0].lower()
+        assert "1/8" in start.answers[0]
 
-        pdf = FakeMessage(bot, 111, 555, message_id=10)
-        pdf.document = SimpleNamespace(
-            mime_type="application/pdf", file_name="application.pdf", file_size=2048
+        values = [
+            "Test Applicant", "+91 9876543210", "Punalur, Kerala",
+            "Account issue", "2026-12-01", "Full incident details here",
+            "Please investigate and take action", "അതെ",
+        ]
+        for index, value in enumerate(values):
+            answer = FakeMessage(bot, 111, 555, value, message_id=10 + index)
+            await handlers.collect_answer(answer)
+        assert "എല്ലാ വിവരങ്ങളും ലഭിച്ചു" in answer.answers[0]
+
+        # Preview produces a PDF in the applicant's DM, but does not submit it.
+        preview = FakeMessage(bot, 111, 555, "/previewcomplaint")
+        await handlers.preview_complaint(preview)
+        assert len(preview.documents) == 1
+        assert "Verify & Submit" in preview.documents[0][1]["caption"]
+        async with aiosqlite.connect(db_path) as db:
+            cursor = await db.execute("SELECT status FROM complaint_cases WHERE user_id=555")
+            assert (await cursor.fetchone())[0] == "draft"
+            cursor = await db.execute("SELECT COUNT(*) FROM complaint_attachments WHERE kind='pdf'")
+            assert (await cursor.fetchone())[0] == 1
+
+        # Only the applicant's explicit confirmation delivers the generated PDF.
+        edited = []
+        async def edit_reply_markup(**kwargs):
+            edited.append(kwargs)
+        callback_message = SimpleNamespace(
+            chat=SimpleNamespace(id=111, type="private"),
+            answer=preview.answer,
+            edit_reply_markup=edit_reply_markup,
         )
-        await handlers.collect_pdf(pdf)
+        callback = SimpleNamespace(
+            message=callback_message,
+            data="complaint:verify:1",
+            from_user=SimpleNamespace(id=555, full_name="Test Applicant"),
+            bot=bot,
+            answers=[],
+        )
+        async def callback_answer(text="", **kwargs):
+            callback.answers.append(text)
+        callback.answer = callback_answer
+        await handlers.authority_case_action(callback)
 
-        for index in range(3):
-            photo = FakeMessage(bot, 111, 555, message_id=20 + index)
-            photo.photo = [SimpleNamespace(file_id=f"photo-{index}")]
-            await handlers.collect_evidence(photo)
-
-        fourth = FakeMessage(bot, 111, 555, message_id=30)
-        fourth.photo = [SimpleNamespace(file_id="photo-4")]
-        await handlers.collect_evidence(fourth)
-        assert "3" in fourth.answers[0]
-
-        submit = FakeMessage(bot, 111, 555, "/submitcomplaint")
-        await handlers.submit_complaint(submit)
-        assert len(bot.copied) == 4
-        assert all(item["chat_id"] == -100123 for item in bot.copied)
-        assert "വിജയകരമായി" in submit.answers[0]
-
+        assert len(bot.copied) == 1
+        assert bot.copied[0]["chat_id"] == -100123
+        assert bot.copied[0]["from_chat_id"] == 111
+        assert "വിജയകരമായി സമർപ്പിച്ചു" in preview.answers[-1]
         async with aiosqlite.connect(db_path) as db:
             cursor = await db.execute("SELECT status FROM complaint_cases WHERE user_id=555")
             assert (await cursor.fetchone())[0] == "submitted"
-            cursor = await db.execute("SELECT COUNT(*) FROM complaint_attachments")
-            assert (await cursor.fetchone())[0] == 4
+            cursor = await db.execute("SELECT COUNT(*) FROM complaint_responses WHERE case_id=1")
+            assert (await cursor.fetchone())[0] == 8
 
     asyncio.run(run())
 
@@ -102,12 +129,10 @@ def test_only_support_admin_can_reject_and_applicant_is_notified(tmp_path, monke
             case_id = cursor.lastrowid
             await db.commit()
         monkeypatch.setattr(handlers, "database_path", db_path)
-
         bot = FakeBot()
         edited = []
         async def edit_reply_markup(**kwargs):
             edited.append(kwargs)
-
         callback_message = SimpleNamespace(
             chat=SimpleNamespace(id=-100123),
             edit_reply_markup=edit_reply_markup,
@@ -122,7 +147,6 @@ def test_only_support_admin_can_reject_and_applicant_is_notified(tmp_path, monke
         async def answer(text="", **kwargs):
             callback.answers.append(text)
         callback.answer = answer
-
         await handlers.authority_case_action(callback)
         async with aiosqlite.connect(db_path) as db:
             cursor = await db.execute("SELECT status FROM complaint_cases WHERE case_id=?", (case_id,))
