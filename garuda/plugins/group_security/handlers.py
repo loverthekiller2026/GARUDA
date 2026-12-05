@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import html
 import json
 import logging
 import time
@@ -30,6 +31,7 @@ from .service import (
     should_trigger_flood,
     should_trigger_raid,
     create_captcha,
+    captcha_question,
 )
 
 router = Router(name="group_security")
@@ -163,9 +165,9 @@ async def _issue_captcha(update: ChatMemberUpdated) -> None:
     ]
     await update.bot.send_message(
         update.chat.id,
-        f"👋 Welcome, <a href=\"tg://user?id={user.id}\">{user.full_name}</a>!\n"
-        f"🤖 Human verification: <b>{challenge.answer - (challenge.answer - challenge.answer)}</b> "
-        f"ഇതിന് ശരിയായ ഉത്തരം തിരഞ്ഞെടുക്കുക. {CAPTCHA_TTL_SECONDS // 60} മിനിറ്റിനുള്ളിൽ verify ചെയ്യണം.\n"
+        f"👋 Welcome, <a href=\"tg://user?id={user.id}\">{html.escape(user.full_name)}</a>!\n"
+        f"🤖 Human verification: <b>{captcha_question(challenge)}</b> "
+        f"{CAPTCHA_TTL_SECONDS // 60} മിനിറ്റിനുള്ളിൽ ശരിയായ ഉത്തരം തിരഞ്ഞെടുക്കുക.\n"
         "Verify ചെയ്യുന്നതുവരെ messages അയയ്ക്കാൻ കഴിയില്ല.",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
     )
@@ -310,8 +312,10 @@ async def inspect_new_member(update: ChatMemberUpdated):
 @router.callback_query(F.data.startswith("gsec:captcha:"))
 async def verify_captcha(callback: CallbackQuery) -> None:
     try:
-        _, _, _, challenge_id_raw, answer_raw = callback.data.split(":")
-        challenge_id, answer = int(challenge_id_raw), int(answer_raw)
+        parts = callback.data.split(":")
+        if len(parts) != 4:
+            raise ValueError("invalid callback payload")
+        challenge_id, answer = int(parts[2]), int(parts[3])
     except (AttributeError, ValueError):
         await callback.answer("Invalid verification.", show_alert=True)
         return
