@@ -1,6 +1,6 @@
 from .base import Plugin, PluginInfo
 
-# Product scope: all 13 user-approved plugins. Registry entries are intentionally
+# Product scope: user-approved plugins. Registry entries are intentionally
 # not advertised as implemented until their handlers and tests are complete.
 PLUGIN_CATALOG = (
     PluginInfo("management", "Management", "Ban, unban, mute, unmute, kick, gban, purge, promote and demote."),
@@ -17,4 +17,5 @@ PLUGIN_CATALOG = (
     PluginInfo("smart_poll", "Smart Poll & Election", "Polls, voting and election workflows."),
     PluginInfo("help_desk", "Help Desk & Ticket System", "Private support tickets and admin replies."),
     PluginInfo("join_safety", "Join Request & Profile Safety", "Screen join requests and profile metadata; optional image moderation and privacy advisories."),
+    PluginInfo("complaint_applications", "Complaint & Application Management", "Private PDF applications with up to three evidence screenshots and support-admin review."),
 )
