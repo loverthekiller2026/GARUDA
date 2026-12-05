@@ -8,6 +8,7 @@ from aiogram.filters import Command
 from aiogram.types import Message
 
 from ..config import Settings
+from ..lifecycle import notify_restarting
 
 router = Router(name="railway_control")
 logger = logging.getLogger(__name__)
@@ -73,6 +74,7 @@ async def _run_control(message: Message, operation: str) -> None:
             deployment_id = deployment.get("id")
             if not deployment_id:
                 raise RailwayAPIError("No existing deployment was found to restart.")
+            await notify_restarting(message.bot, settings)
             await _graphql(settings,
                 "mutation RestartDeployment($id: String!) { deploymentRestart(id: $id) }",
                 {"id": deployment_id})
