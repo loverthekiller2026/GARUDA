@@ -402,7 +402,7 @@ This plugin is separate from the general Help Desk ticket system. GARUDA intervi
 
 1. The bot owner configures the support group once with `/ticketsetup` in that group. This is shared with the Help Desk; only the configured `BOT_OWNER_ID` can set it.
 2. The applicant opens GARUDA in private chat and sends `/complaint`.
-3. GARUDA asks eight questions one at a time: full name, contact details, address, subject, incident date, full description, requested action, and declaration.
+3. The applicant chooses **Anonymous Report** or **Normal Report**. Normal reports ask for name, contact details, and address; anonymous reports do not request these identifying details and instead ask for a non-identifying incident location.
 4. The applicant may send up to three evidence screenshots as Telegram photos, then uses `/previewcomplaint`.
 5. GARUDA generates a PDF and sends it to the applicant. The applicant reviews it and presses **Verify & Submit**. The **Edit / Restart answers** button allows corrections before submission.
 6. Only after confirmation does GARUDA copy the PDF and evidence to the configured support group and post a case card with **Accept**, **Reject**, and **Record action** buttons.
@@ -417,4 +417,4 @@ Commands:
 - `/mycomplaints`
 - Support group admin: `/caseaction CASE_ID action details`
 
-**Privacy:** applicant answers, generated PDFs, and evidence are private to the applicant's DM and the configured support group; they are not posted publicly to the Support Channel. Users should submit only material they are authorized to share. The bot must be able to send messages and copy messages into the support group. The support channel link is shown in the applicant's confirmation when `SUPPORT_CHANNEL_URL` is configured.
+**Privacy:** anonymous reports hide the applicant's name and Telegram ID from the support-group case card and omit personal identity questions from the PDF. The bot still retains the Telegram ID internally to deliver the PDF and status updates, so this is anonymity from support-group reviewers, not from the bot/operator or Telegram. Evidence may reveal identity; applicants should redact faces, usernames, phone numbers, and other identifying details. Applicant answers, generated PDFs, and evidence are sent only to the configured support group, not publicly to the Support Channel. The bot must be able to send messages and copy messages into the support group. The support channel link is shown in the applicant's confirmation when `SUPPORT_CHANNEL_URL` is configured.
