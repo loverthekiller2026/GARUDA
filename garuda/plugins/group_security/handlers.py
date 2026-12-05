@@ -299,7 +299,10 @@ async def inspect_new_member(update: ChatMemberUpdated):
 
     if await _setting(update.chat.id, "raid") == "true" and should_trigger_raid(stamps, now=now):
         await _start_lockdown(update.bot, update.chat.id)
-    if await _setting(update.chat.id, "captcha") == "true":
+    if (
+        await _setting(update.chat.id, "captcha") == "true"
+        and new_status not in {ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.CREATOR}
+    ):
         try:
             await _issue_captcha(update)
         except Exception:
@@ -360,6 +363,15 @@ async def verify_captcha(callback: CallbackQuery) -> None:
     try:
         chat = await callback.bot.get_chat(chat_id)
         permissions = chat.permissions or ChatPermissions(can_send_messages=True)
+        # If a raid lockdown is active, restore the pre-lockdown member defaults.
+        async with aiosqlite.connect(database_path) as db:
+            cursor = await db.execute(
+                "SELECT original_permissions FROM group_security_locks WHERE chat_id=? AND unlock_at>?",
+                (chat_id, time.time()),
+            )
+            lock = await cursor.fetchone()
+        if lock:
+            permissions = ChatPermissions(**json.loads(lock[0]))
         await callback.bot.restrict_chat_member(chat_id, user_id, permissions=permissions)
         await callback.message.edit_text("✅ CAPTCHA verified. Welcome to the group!")
         await callback.answer("Verification complete.")
