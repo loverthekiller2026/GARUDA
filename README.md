@@ -398,20 +398,23 @@ When a visible human face is detected with sufficient confidence, GARUDA sends a
 
 ## Complaint & Application Management (Plugin 15)
 
-This plugin is separate from the general Help Desk ticket system. It accepts a formal application/complaint and evidence privately, then sends the submitted material to the configured support group for authorized review.
+This plugin is separate from the general Help Desk ticket system. GARUDA interviews the applicant, generates a PDF application, returns it for review, and sends it to the configured support group only after the applicant explicitly confirms.
 
 1. The bot owner configures the support group once with `/ticketsetup` in that group. This is shared with the Help Desk; only the configured `BOT_OWNER_ID` can set it.
-2. A user opens GARUDA in private chat and sends `/complaint [subject]`.
-3. The user sends exactly one PDF application (maximum 10 MB) and up to three evidence screenshots as Telegram photos.
-4. The user sends `/submitcomplaint`. GARUDA copies the attachments to the configured support group and posts a case card with **Accept**, **Reject**, and **Record action** buttons.
-5. Only administrators of that configured support group can use the buttons or `/caseaction CASE_ID action details`.
-6. Applicants receive the decision/action in private chat and can check their cases with `/mycomplaints`. Drafts can be discarded with `/cancelcomplaint`.
+2. The applicant opens GARUDA in private chat and sends `/complaint`.
+3. GARUDA asks eight questions one at a time: full name, contact details, address, subject, incident date, full description, requested action, and declaration.
+4. The applicant may send up to three evidence screenshots as Telegram photos, then uses `/previewcomplaint`.
+5. GARUDA generates a PDF and sends it to the applicant. The applicant reviews it and presses **Verify & Submit**. The **Edit / Restart answers** button allows corrections before submission.
+6. Only after confirmation does GARUDA copy the PDF and evidence to the configured support group and post a case card with **Accept**, **Reject**, and **Record action** buttons.
+7. Only administrators of that configured support group can use the buttons or `/caseaction CASE_ID action details`.
+8. Applicants receive the decision/action in private chat and can check their cases with `/mycomplaints`. Drafts can be discarded with `/cancelcomplaint`.
 
 Commands:
-- `/complaint [subject]`
-- `/submitcomplaint`
+- `/complaint`
+- `/previewcomplaint`
+- `/editcomplaint`
 - `/cancelcomplaint`
 - `/mycomplaints`
 - Support group admin: `/caseaction CASE_ID action details`
 
-**Privacy:** applications and evidence are private to the applicant's DM and the configured support group; they are not posted publicly to the Support Channel. Users should submit only material they are authorized to share. The bot must be able to send messages and copy messages into the support group. The support channel link is shown in the applicant's confirmation when `SUPPORT_CHANNEL_URL` is configured.
+**Privacy:** applicant answers, generated PDFs, and evidence are private to the applicant's DM and the configured support group; they are not posted publicly to the Support Channel. Users should submit only material they are authorized to share. The bot must be able to send messages and copy messages into the support group. The support channel link is shown in the applicant's confirmation when `SUPPORT_CHANNEL_URL` is configured.
