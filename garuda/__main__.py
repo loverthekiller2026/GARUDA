@@ -50,6 +50,8 @@ from .plugins.sm_feed import SMFeedService
 from .plugins.join_safety import router as join_safety_router
 from .plugins.join_safety import handlers as join_safety_handlers
 from .plugins.join_safety.service import ProfileImageModerator
+from .plugins.complaint_applications import router as complaint_applications_router
+from .plugins.complaint_applications import handlers as complaint_applications_handlers
 
 
 async def main() -> None:
@@ -88,6 +90,7 @@ async def main() -> None:
     dispatcher.include_router(games_router)
     dispatcher.include_router(sm_feed_router)
     dispatcher.include_router(join_safety_router)
+    dispatcher.include_router(complaint_applications_router)
     register_plugins(dispatcher)
 
     music_runtime.music_service = MusicService(settings)
@@ -112,6 +115,8 @@ async def main() -> None:
     sm_feed_service = SMFeedService(bot, settings.database_path, settings)
     sm_feed_handlers.sm_feed_service = sm_feed_service
     join_safety_handlers.database_path = settings.database_path
+    complaint_applications_handlers.database_path = settings.database_path
+    complaint_applications_handlers.support_channel_url = settings.support_channel_url
     join_safety_handlers.image_moderator = ProfileImageModerator(
         settings.profile_safety_api_url,
         settings.profile_safety_api_key,
