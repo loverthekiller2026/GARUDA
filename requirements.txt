@@ -2,6 +2,7 @@ aiogram>=3.13,<4.0
 aiosqlite>=0.20,<1.0
 pydantic-settings>=2.5,<3.0
 python-dotenv>=1.0,<2.0
+reportlab>=4.2,<5.0
 
 # Music: Pyrofork provides the raw Telegram group-call types required by PyTgCalls.
 pyrofork==2.3.69
