@@ -68,3 +68,9 @@ def test_music_empty_queue_timeout_is_configurable(monkeypatch):
     monkeypatch.setenv("MUSIC_EMPTY_QUEUE_TIMEOUT", "90")
     settings = Settings(_env_file=None, bot_token="x" * 30)
     assert settings.music_empty_queue_timeout == 90
+
+
+def test_support_group_id_is_loaded_as_integer(monkeypatch):
+    monkeypatch.setenv("SUPPORT_GROUP_ID", "-1001234567890")
+    settings = Settings(_env_file=None, bot_token="x" * 30)
+    assert settings.support_group_id == -1001234567890
