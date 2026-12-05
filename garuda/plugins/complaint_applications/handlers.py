@@ -215,14 +215,14 @@ async def start_complaint(message: Message) -> None:
         answers = await _answers(int(existing[0]))
         next_prompt = next((prompt for key, prompt in questions if key not in answers), None)
         if next_prompt:
-            await message.answer(f"📝 Draft അപേക്ഷ #{existing[0]} തുടരാം.\\n{next_prompt}")
+            await message.answer(f"📝 Draft അപേക്ഷ #{existing[0]} തുടരാം.\n{next_prompt}")
         else:
             await message.answer(f"📝 Draft അപേക്ഷ #{existing[0]} തയ്യാറാണ്. /previewcomplaint ഉപയോഗിക്കുക.")
         return
     await message.answer(
-        "📄 <b>ഏത് രീതിയിൽ പരാതി നൽകണം?</b>\\n\\n"
-        "Anonymous Report തിരഞ്ഞെടുക്കുമ്പോൾ Support Group-ൽ നിങ്ങളുടെ പേര്, Telegram ID, ഫോൺ നമ്പർ, വിലാസം എന്നിവ കാണിക്കില്ല.\\n"
-        "ബോട്ടിന് മാത്രം status അറിയിക്കാനായി നിങ്ങളുടെ Telegram account തിരിച്ചറിയാൻ കഴിയും.\\n\\n"
+        "📄 <b>ഏത് രീതിയിൽ പരാതി നൽകണം?</b>\n\n"
+        "Anonymous Report തിരഞ്ഞെടുക്കുമ്പോൾ Support Group-ൽ നിങ്ങളുടെ പേര്, Telegram ID, ഫോൺ നമ്പർ, വിലാസം എന്നിവ കാണിക്കില്ല.\n"
+        "ബോട്ടിന് മാത്രം status അറിയിക്കാനായി നിങ്ങളുടെ Telegram account തിരിച്ചറിയാൻ കഴിയും.\n\n"
         "Evidence അയയ്ക്കുമ്പോൾ മുഖം, username, phone number, മറ്റ് തിരിച്ചറിയൽ വിവരങ്ങൾ മറച്ചിടുക.",
         reply_markup=_mode_keyboard(),
     )
@@ -254,11 +254,11 @@ async def choose_complaint_mode(callback: CallbackQuery) -> None:
         case_id = int(cursor.lastrowid)
         await db.commit()
     questions = _questions(bool(is_anonymous))
-    privacy_note = "\\n\\n🛡️ Anonymous mode: നിങ്ങളുടെ identity Support Group-ൽ പങ്കിടില്ല." if is_anonymous else ""
+    privacy_note = "\n\n🛡️ Anonymous mode: നിങ്ങളുടെ identity Support Group-ൽ പങ്കിടില്ല." if is_anonymous else ""
     await callback.message.answer(
-        f"📄 <b>അപേക്ഷ #{case_id} ആരംഭിച്ചു</b>{privacy_note}\\n\\n"
-        "ഓരോ ചോദ്യത്തിനും പ്രത്യേകം മറുപടി നൽകുക. PDF നിങ്ങൾക്ക് പരിശോധനയ്ക്ക് ലഭിക്കും; സ്ഥിരീകരിച്ചാൽ മാത്രമേ Support Group-ലേക്ക് അയയ്ക്കൂ.\\n"
-        "/cancelcomplaint ഉപയോഗിച്ച് നിർത്താം.\\n\\n" + questions[0][1]
+        f"📄 <b>അപേക്ഷ #{case_id} ആരംഭിച്ചു</b>{privacy_note}\n\n"
+        "ഓരോ ചോദ്യത്തിനും പ്രത്യേകം മറുപടി നൽകുക. PDF നിങ്ങൾക്ക് പരിശോധനയ്ക്ക് ലഭിക്കും; സ്ഥിരീകരിച്ചാൽ മാത്രമേ Support Group-ലേക്ക് അയയ്ക്കൂ.\n"
+        "/cancelcomplaint ഉപയോഗിച്ച് നിർത്താം.\n\n" + questions[0][1]
     )
     await callback.answer("Application mode selected.")
 
@@ -294,7 +294,8 @@ async def edit_complaint(message: Message) -> None:
         await db.execute("DELETE FROM complaint_responses WHERE case_id=?", (draft[0],))
         await db.execute("DELETE FROM complaint_attachments WHERE case_id=? AND kind='pdf'", (draft[0],))
         await db.commit()
-    await message.answer("✏️ ഉത്തരങ്ങൾ വീണ്ടും നൽകാം. Evidence ചിത്രങ്ങൾ നിലനിർത്തിയിട്ടുണ്ട്.\n" + QUESTIONS[0][1])
+    case = await _case(int(draft[0]))
+    await message.answer("✏️ ഉത്തരങ്ങൾ വീണ്ടും നൽകാം. Evidence ചിത്രങ്ങൾ നിലനിർത്തിയിട്ടുണ്ട്.\n" + _questions(bool(case[5]))[0][1])
 
 
 @router.message(Command("previewcomplaint"))
@@ -370,7 +371,7 @@ async def collect_answer(message: Message) -> None:
             )
         await db.commit()
     answers[key] = value
-    next_prompt = next((prompt for next_key, prompt in QUESTIONS if next_key not in answers), None)
+    next_prompt = next((prompt for next_key, prompt in questions if next_key not in answers), None)
     if next_prompt:
         await message.answer("✅ മറുപടി രേഖപ്പെടുത്തി.\n\n" + next_prompt)
     else:
@@ -433,7 +434,7 @@ async def _submit_case(bot, case_id: int, applicant_id: int, applicant_name: str
         sent = await bot.send_message(
             support_chat_id,
             f"📨 <b>NEW APPLICATION / COMPLAINT #{case_id}</b>\n"
-            + ("🛡️ <b>Anonymous report</b> — applicant identity withheld\\n" if is_anonymous else f"Applicant: {html.escape(applicant_name)}\\nTelegram ID: <code>{applicant_id}</code>\\n")
+            + ("🛡️ <b>Anonymous report</b> — applicant identity withheld\n" if is_anonymous else f"Applicant: {html.escape(applicant_name)}\nTelegram ID: <code>{applicant_id}</code>\n")
             + f"Subject: {html.escape(case[3])}\n"
             f"Evidence: {sum(1 for item in attachments if item[2] == 'evidence')} screenshot(s)\n"
             "Applicant reviewed and confirmed the generated PDF. Review the attached documents and choose an action below.",
@@ -476,7 +477,7 @@ async def authority_case_action(callback: CallbackQuery) -> None:
                 await db.execute("DELETE FROM complaint_responses WHERE case_id=?", (case_id,))
                 await db.execute("DELETE FROM complaint_attachments WHERE case_id=? AND kind='pdf'", (case_id,))
                 await db.commit()
-            await callback.message.answer("✏️ ഉത്തരങ്ങൾ വീണ്ടും നൽകാം. Evidence ചിത്രങ്ങൾ നിലനിർത്തിയിട്ടുണ്ട്.\n" + QUESTIONS[0][1])
+            await callback.message.answer("✏️ ഉത്തരങ്ങൾ വീണ്ടും നൽകാം. Evidence ചിത്രങ്ങൾ നിലനിർത്തിയിട്ടുണ്ട്.\n" + _questions(bool(case[5]))[0][1])
             await callback.answer("Edit mode ആരംഭിച്ചു.")
             return
         ok, result = await _submit_case(callback.bot, case_id, callback.from_user.id, callback.from_user.full_name)
