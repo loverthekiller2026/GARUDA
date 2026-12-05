@@ -14,6 +14,7 @@ COMMAND_CATALOG: tuple[tuple[str, str, str, str], ...] = (
     ("polls", "🗳 Smart Poll & Election", "/poll QUESTION | OPTION A | OPTION B\n/election QUESTION | OPTION A | OPTION B\n/pollinfo · /pollclose", "Create and manage polls and elections in your group."),
     ("joinsafety", "🛡 Join Safety", "/joinsafety on|off|status", "Screen join requests for explicit profile text and suspicious name patterns. Optional vision screening can inspect profile photos and send privacy advisories.") ,
     ("tickets", "🎫 Help Desk", "/ticket MESSAGE · /mytickets\n/ticketmsg · /ticketreply · /ticketclose\n/ticketsetup (bot owner only)", "Users can open support tickets in the bot's DM. Initial support-group setup is bot-owner-only."),
+    ("complaints", "📄 Complaint & Applications", "/complaint [subject] · /submitcomplaint\n/cancelcomplaint · /mycomplaints\n/caseaction ID details (support admins)", "Submit one PDF application with up to three evidence screenshots in private DM; support-group admins review and record outcomes."),
     ("inactive", "👥 Inactive Members", "/inactive on|off|status · /inactive check", "Configure inactive-member monitoring and run a manual inactivity check."),
     ("chatbot", "🧠 Multilingual Chat Bot", "/chatbot on|off|status · /chatreset", "In private chat, send a message directly. In groups, an admin must enable the chatbot first."),
     ("intelligence", "📊 Group Intelligence", "/intelligence on|off|status · /groupstats · /topmembers", "View group activity statistics and member insights."),
