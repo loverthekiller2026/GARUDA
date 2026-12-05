@@ -154,6 +154,29 @@ CREATE TABLE IF NOT EXISTS remote_control_groups (
   enabled_by INTEGER NOT NULL,
   enabled_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS complaint_cases (
+  case_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  support_chat_id INTEGER NOT NULL,
+  subject TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'draft',
+  action_details TEXT,
+  acted_by INTEGER,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_complaint_cases_user ON complaint_cases(user_id, status);
+CREATE TABLE IF NOT EXISTS complaint_attachments (
+  attachment_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  case_id INTEGER NOT NULL,
+  source_chat_id INTEGER NOT NULL,
+  source_message_id INTEGER NOT NULL,
+  kind TEXT NOT NULL CHECK(kind IN ('pdf', 'evidence')),
+  file_name TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(case_id) REFERENCES complaint_cases(case_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_complaint_attachments_case ON complaint_attachments(case_id);
 CREATE TABLE IF NOT EXISTS join_safety_settings (
   chat_id INTEGER PRIMARY KEY,
   enabled INTEGER NOT NULL DEFAULT 0,
