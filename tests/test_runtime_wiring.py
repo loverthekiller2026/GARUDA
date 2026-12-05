@@ -36,7 +36,7 @@ def test_plugin_catalog_has_unique_keys_and_registry_exposes_catalog():
     dispatcher = Dispatcher()
     register_plugins(dispatcher)
     assert len(PLUGIN_CATALOG) == 16
-    assert len({item.key for item in PLUGIN_CATALOG}) == 15
+    assert len({item.key for item in PLUGIN_CATALOG}) == 16
     assert dispatcher["plugin_catalog"] == PLUGIN_CATALOG
 
 
