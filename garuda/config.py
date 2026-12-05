@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     log_group_id: int | None = None
     support_group_url: str | None = None
+    support_group_id: int | None = None
     support_channel_url: str | None = None
     railway_api_token: str | None = None
     railway_service_id: str | None = None
