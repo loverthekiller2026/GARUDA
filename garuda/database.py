@@ -177,6 +177,15 @@ CREATE TABLE IF NOT EXISTS complaint_attachments (
   FOREIGN KEY(case_id) REFERENCES complaint_cases(case_id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_complaint_attachments_case ON complaint_attachments(case_id);
+CREATE TABLE IF NOT EXISTS complaint_responses (
+  case_id INTEGER NOT NULL,
+  field_key TEXT NOT NULL,
+  answer TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY(case_id, field_key),
+  FOREIGN KEY(case_id) REFERENCES complaint_cases(case_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_complaint_responses_case ON complaint_responses(case_id);
 CREATE TABLE IF NOT EXISTS join_safety_settings (
   chat_id INTEGER PRIMARY KEY,
   enabled INTEGER NOT NULL DEFAULT 0,
