@@ -134,6 +134,47 @@ async def _restore_lockdown(bot, chat_id: int, permissions_json: str) -> None:
         log.exception("Could not restore group permissions after raid lockdown chat_id=%s", chat_id)
 
 
+async def _clear_pending_captchas(bot, chat_id: int) -> None:
+    async with aiosqlite.connect(database_path) as db:
+        cursor = await db.execute(
+            "SELECT user_id FROM group_security_captchas WHERE chat_id=?",
+            (chat_id,),
+        )
+        users = [int(row[0]) for row in await cursor.fetchall()]
+        await db.execute("DELETE FROM group_security_captchas WHERE chat_id=?", (chat_id,))
+        cursor = await db.execute(
+            "SELECT original_permissions FROM group_security_locks WHERE chat_id=? AND unlock_at>?",
+            (chat_id, time.time()),
+        )
+        lock = await cursor.fetchone()
+        await db.commit()
+    try:
+        chat = await bot.get_chat(chat_id)
+        permissions = ChatPermissions(**json.loads(lock[0])) if lock else (
+            chat.permissions or ChatPermissions(can_send_messages=True)
+        )
+        for user_id in users:
+            try:
+                await bot.restrict_chat_member(chat_id, user_id, permissions=permissions)
+            except Exception:
+                log.exception("Could not clear CAPTCHA restriction chat_id=%s user_id=%s", chat_id, user_id)
+    except Exception:
+        log.exception("Could not restore CAPTCHA member permissions chat_id=%s", chat_id)
+
+
+async def _end_raid_lockdown(bot, chat_id: int) -> None:
+    async with aiosqlite.connect(database_path) as db:
+        cursor = await db.execute(
+            "SELECT original_permissions FROM group_security_locks WHERE chat_id=?",
+            (chat_id,),
+        )
+        lock = await cursor.fetchone()
+        await db.execute("DELETE FROM group_security_locks WHERE chat_id=?", (chat_id,))
+        await db.commit()
+    if lock:
+        await _restore_lockdown(bot, chat_id, lock[0])
+
+
 async def _issue_captcha(update: ChatMemberUpdated) -> None:
     user = update.new_chat_member.user
     challenge = create_captcha()
@@ -179,6 +220,9 @@ async def security_command(message: Message) -> None:
     mode = args[1].lower() if len(args) > 1 else "status"
     if mode in {"on", "off"}:
         enabled = "true" if mode == "on" else "false"
+        if mode == "off":
+            await _end_raid_lockdown(message.bot, message.chat.id)
+            await _clear_pending_captchas(message.bot, message.chat.id)
         await _set_setting(message.chat.id, "enabled", enabled)
         for key in ("flood", "raid", "captcha"):
             await _set_setting(message.chat.id, key, enabled)
@@ -189,6 +233,10 @@ async def security_command(message: Message) -> None:
         if value not in {"on", "off"}:
             await message.reply(f"ഉപയോഗം: <code>/security {mode} on|off</code>")
             return
+        if value == "off" and mode == "raid":
+            await _end_raid_lockdown(message.bot, message.chat.id)
+        if value == "off" and mode == "captcha":
+            await _clear_pending_captchas(message.bot, message.chat.id)
         await _set_setting(message.chat.id, mode, "true" if value == "on" else "false")
         await _set_setting(message.chat.id, "enabled", "true" if any(
             [await _setting(message.chat.id, key) == "true" for key in ("flood", "raid", "captcha")]
