@@ -4,6 +4,7 @@ import base64
 import json
 import logging
 import re
+import unicodedata
 from dataclasses import dataclass
 
 import aiohttp
@@ -21,9 +22,13 @@ def contains_adult_text(*values: str | None) -> bool:
     for value in values:
         if not value:
             continue
-        normalized = re.sub(r"[\W_]+", " ", value.casefold(), flags=re.UNICODE)
-        compact = re.sub(r"[\W_]+", "", normalized, flags=re.UNICODE)
-        words = set(re.findall(r"[^\W_]+", normalized, flags=re.UNICODE))
+        normalized_chars = []
+        for char in unicodedata.normalize("NFKC", value.casefold()):
+            category = unicodedata.category(char)
+            normalized_chars.append(char if category[0] in {"L", "M", "N"} or char == "+" else " ")
+        normalized = " ".join("".join(normalized_chars).split())
+        compact = normalized.replace(" ", "")
+        words = set(normalized.split())
         if words & ADULT_TERMS:
             return True
         if any(term.replace(" ", "") in compact for term in ADULT_TERMS if len(term) >= 5):
