@@ -215,7 +215,7 @@ async def security_command(message: Message) -> None:
     )
 
 
-@router.message(F.text | F.caption)
+@router.message(F.chat.type.in_({"group", "supergroup"}))
 async def anti_flood_message(message: Message):
     if not database_path or message.chat.type not in {"group", "supergroup"}:
         return UNHANDLED
