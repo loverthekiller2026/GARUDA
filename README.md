@@ -394,3 +394,24 @@ Enable the feature separately in each group with /joinsafety on. Use /joinsafety
 The plugin declines requests with explicit adult terms in the profile name/username, blank names, or a small set of obvious machine-like name patterns. This is a conservative heuristic, not identity verification; unfamiliar names alone are not rejected. Optional vision screening can inspect the latest profile photo for clearly explicit content and visible human faces. To enable it, configure PROFILE_SAFETY_API_URL, PROFILE_SAFETY_API_KEY, and PROFILE_SAFETY_MODEL with a vision-capable OpenAI-compatible provider. Images are sent to that provider, so review its privacy and retention terms. Without these variables, only text checks run.
 
 When a visible human face is detected with sufficient confidence, GARUDA sends a privacy advisory using Telegram's temporary `user_chat_id` while the join request is still pending, then approves the request. Telegram only guarantees this temporary address until the request is processed, so the notice must be sent immediately before approval; the user is not rejected for having a face photo. Face detection cannot determine whether a photo is an original camera photo, stolen, or AI-generated. The warning is precautionary, not an accusation. If the vision service is unavailable or returns an error, the plugin does not reject a request based on the image alone. The plugin cannot reliably determine a person's actual age from a profile name, username, or photo; it screens explicit adult terms and clearly explicit imagery instead.
+
+
+## Complaint & Application Management (Plugin 15)
+
+This plugin is separate from the general Help Desk ticket system. It accepts a formal application/complaint and evidence privately, then sends the submitted material to the configured support group for authorized review.
+
+1. The bot owner configures the support group once with `/ticketsetup` in that group. This is shared with the Help Desk; only the configured `BOT_OWNER_ID` can set it.
+2. A user opens GARUDA in private chat and sends `/complaint [subject]`.
+3. The user sends exactly one PDF application (maximum 10 MB) and up to three evidence screenshots as Telegram photos.
+4. The user sends `/submitcomplaint`. GARUDA copies the attachments to the configured support group and posts a case card with **Accept**, **Reject**, and **Record action** buttons.
+5. Only administrators of that configured support group can use the buttons or `/caseaction CASE_ID action details`.
+6. Applicants receive the decision/action in private chat and can check their cases with `/mycomplaints`. Drafts can be discarded with `/cancelcomplaint`.
+
+Commands:
+- `/complaint [subject]`
+- `/submitcomplaint`
+- `/cancelcomplaint`
+- `/mycomplaints`
+- Support group admin: `/caseaction CASE_ID action details`
+
+**Privacy:** applications and evidence are private to the applicant's DM and the configured support group; they are not posted publicly to the Support Channel. Users should submit only material they are authorized to share. The bot must be able to send messages and copy messages into the support group. The support channel link is shown in the applicant's confirmation when `SUPPORT_CHANNEL_URL` is configured.
