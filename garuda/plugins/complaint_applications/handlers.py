@@ -38,6 +38,25 @@ QUESTIONS = [
     ("requested_action", "7/8 — നിങ്ങൾ പ്രതീക്ഷിക്കുന്ന നടപടി എന്താണ്?"),
     ("declaration", "8/8 — നൽകിയ വിവരങ്ങൾ ശരിയാണെന്നും പരിശോധിക്കാൻ സമർപ്പിക്കുന്നതാണെന്നും സ്ഥിരീകരിക്കുന്നുണ്ടോ? ‘അതെ’ എന്ന് എഴുതുക."),
 ]
+ANONYMOUS_QUESTIONS = [
+    ("incident_location", "1/6 — സംഭവം നടന്ന സ്ഥലം / പ്രദേശം (വ്യക്തിഗത വിലാസം വേണ്ട; അറിയില്ലെങ്കിൽ അറിയില്ല എന്ന് എഴുതുക)."),
+    ("subject", "2/6 — പരാതിയുടെ വിഷയം എന്താണ്?"),
+    ("incident_date", "3/6 — സംഭവം നടന്ന തീയതി അറിയാമോ? അറിയില്ലെങ്കിൽ ‘അറിയില്ല’ എന്ന് എഴുതുക."),
+    ("details", "4/6 — സംഭവത്തിന്റെ മുഴുവൻ വിവരങ്ങളും ക്രമത്തിൽ വിശദീകരിക്കുക. പേരുകൾ/ഫോൺ നമ്പറുകൾ ആവശ്യമില്ലെങ്കിൽ ഉൾപ്പെടുത്തരുത്."),
+    ("requested_action", "5/6 — നിങ്ങൾ പ്രതീക്ഷിക്കുന്ന നടപടി എന്താണ്?"),
+    ("declaration", "6/6 — നൽകിയ വിവരങ്ങൾ ശരിയാണെന്നും anonymous ആയി സമർപ്പിക്കണമെന്നും സ്ഥിരീകരിക്കുന്നുണ്ടോ? ‘അതെ’ എന്ന് എഴുതുക."),
+]
+
+
+def _questions(is_anonymous: bool):
+    return ANONYMOUS_QUESTIONS if is_anonymous else QUESTIONS
+
+
+def _mode_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🛡️ Anonymous Report", callback_data="complaint:mode:anonymous")],
+        [InlineKeyboardButton(text="👤 Normal Report", callback_data="complaint:mode:named")],
+    ])
 
 
 async def _support_group_id() -> int | None:
@@ -60,7 +79,7 @@ async def _is_support_admin(bot, chat_id: int, user_id: int) -> bool:
 async def _draft(user_id: int):
     async with aiosqlite.connect(database_path) as db:
         cursor = await db.execute(
-            "SELECT case_id, subject, status FROM complaint_cases WHERE user_id=? AND status='draft' ORDER BY case_id DESC LIMIT 1",
+            "SELECT case_id, subject, status, is_anonymous FROM complaint_cases WHERE user_id=? AND status='draft' ORDER BY case_id DESC LIMIT 1",
             (user_id,),
         )
         return await cursor.fetchone()
@@ -69,7 +88,7 @@ async def _draft(user_id: int):
 async def _case(case_id: int):
     async with aiosqlite.connect(database_path) as db:
         cursor = await db.execute(
-            "SELECT case_id, user_id, support_chat_id, subject, status FROM complaint_cases WHERE case_id=?",
+            "SELECT case_id, user_id, support_chat_id, subject, status, is_anonymous FROM complaint_cases WHERE case_id=?",
             (case_id,),
         )
         return await cursor.fetchone()
@@ -110,7 +129,7 @@ def _verification_keyboard(case_id: int) -> InlineKeyboardMarkup:
     ])
 
 
-def _make_pdf(case_id: int, answers: dict[str, str]) -> bytes:
+def _make_pdf(case_id: int, answers: dict[str, str], is_anonymous: bool = False) -> bytes:
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(
         buffer, pagesize=A4, rightMargin=48, leftMargin=48,
@@ -154,13 +173,19 @@ def _make_pdf(case_id: int, answers: dict[str, str]) -> bytes:
         "applicant_name": "Applicant full name",
         "contact": "Contact details",
         "address": "Address",
+        "incident_location": "Incident location (non-identifying)",
         "subject": "Subject",
         "incident_date": "Incident date",
         "details": "Description of the incident / application",
         "requested_action": "Requested action",
         "declaration": "Applicant declaration",
     }
-    for key, prompt in QUESTIONS:
+    questions = _questions(is_anonymous)
+    if is_anonymous:
+        story.append(Paragraph("Applicant identity: ANONYMOUS", label_style))
+        story.append(Paragraph("The applicant identity and Telegram account details are withheld from the reviewing group.", value_style))
+        story.append(Spacer(1, 8))
+    for key, prompt in questions:
         value = answers.get(key, "")
         story.append(Paragraph(escape(labels[key]), label_style))
         story.append(Paragraph(escape(value).replace("\n", "<br/>"), value_style))
@@ -186,31 +211,56 @@ async def start_complaint(message: Message) -> None:
         return
     existing = await _draft(message.from_user.id)
     if existing:
+        questions = _questions(bool(existing[3]))
         answers = await _answers(int(existing[0]))
-        next_index = next((i for i, (key, _) in enumerate(QUESTIONS) if key not in answers), len(QUESTIONS))
-        if next_index < len(QUESTIONS):
-            await message.answer(
-                f"📝 Draft അപേക്ഷ #{existing[0]} തുടരാം.\n{QUESTIONS[next_index][1]}"
-            )
+        next_prompt = next((prompt for key, prompt in questions if key not in answers), None)
+        if next_prompt:
+            await message.answer(f"📝 Draft അപേക്ഷ #{existing[0]} തുടരാം.\\n{next_prompt}")
         else:
-            await message.answer(
-                f"📝 Draft അപേക്ഷ #{existing[0]} തയ്യാറാണ്. തെളിവുകൾ ചേർത്ത് /previewcomplaint ഉപയോഗിക്കുക."
-            )
+            await message.answer(f"📝 Draft അപേക്ഷ #{existing[0]} തയ്യാറാണ്. /previewcomplaint ഉപയോഗിക്കുക.")
         return
+    await message.answer(
+        "📄 <b>ഏത് രീതിയിൽ പരാതി നൽകണം?</b>\\n\\n"
+        "Anonymous Report തിരഞ്ഞെടുക്കുമ്പോൾ Support Group-ൽ നിങ്ങളുടെ പേര്, Telegram ID, ഫോൺ നമ്പർ, വിലാസം എന്നിവ കാണിക്കില്ല.\\n"
+        "ബോട്ടിന് മാത്രം status അറിയിക്കാനായി നിങ്ങളുടെ Telegram account തിരിച്ചറിയാൻ കഴിയും.\\n\\n"
+        "Evidence അയയ്ക്കുമ്പോൾ മുഖം, username, phone number, മറ്റ് തിരിച്ചറിയൽ വിവരങ്ങൾ മറച്ചിടുക.",
+        reply_markup=_mode_keyboard(),
+    )
+
+
+@router.callback_query(F.data.startswith("complaint:mode:"))
+async def choose_complaint_mode(callback: CallbackQuery) -> None:
+    if not callback.message or callback.message.chat.type != "private" or not callback.from_user:
+        await callback.answer("Private DM-ൽ മാത്രം.", show_alert=True)
+        return
+    mode = callback.data.rsplit(":", 1)[-1]
+    if mode not in {"anonymous", "named"}:
+        await callback.answer("Invalid choice.", show_alert=True)
+        return
+    existing = await _draft(callback.from_user.id)
+    if existing:
+        await callback.answer("നിലവിലുള്ള draft തുടരുക.", show_alert=True)
+        return
+    support_chat_id = await _support_group_id()
+    if support_chat_id is None:
+        await callback.answer("Support group configure ചെയ്തിട്ടില്ല.", show_alert=True)
+        return
+    is_anonymous = 1 if mode == "anonymous" else 0
     async with aiosqlite.connect(database_path) as db:
         cursor = await db.execute(
-            "INSERT INTO complaint_cases(user_id, support_chat_id, subject, status) VALUES(?, ?, 'Application / Complaint', 'draft')",
-            (message.from_user.id, support_chat_id),
+            "INSERT INTO complaint_cases(user_id, support_chat_id, subject, status, is_anonymous) VALUES(?, ?, 'Application / Complaint', 'draft', ?)",
+            (callback.from_user.id, support_chat_id, is_anonymous),
         )
         case_id = int(cursor.lastrowid)
         await db.commit()
-    await message.answer(
-        f"📄 <b>അപേക്ഷ #{case_id} ആരംഭിച്ചു</b>\n\n"
-        "ഞാൻ ഓരോ ചോദ്യവും ചോദിച്ച് അപേക്ഷ തയ്യാറാക്കും. ഓരോ മറുപടിയും പ്രത്യേകം അയയ്ക്കുക. "
-        "ശേഷം PDF നിങ്ങൾക്ക് പരിശോധനയ്ക്ക് നൽകും. നിങ്ങൾ സ്ഥിരീകരിച്ചാൽ മാത്രമേ Support Group-ലേക്ക് അയയ്ക്കൂ.\n\n"
-        "നിർത്താൻ /cancelcomplaint ഉപയോഗിക്കാം.\n\n"
-        + QUESTIONS[0][1]
+    questions = _questions(bool(is_anonymous))
+    privacy_note = "\\n\\n🛡️ Anonymous mode: നിങ്ങളുടെ identity Support Group-ൽ പങ്കിടില്ല." if is_anonymous else ""
+    await callback.message.answer(
+        f"📄 <b>അപേക്ഷ #{case_id} ആരംഭിച്ചു</b>{privacy_note}\\n\\n"
+        "ഓരോ ചോദ്യത്തിനും പ്രത്യേകം മറുപടി നൽകുക. PDF നിങ്ങൾക്ക് പരിശോധനയ്ക്ക് ലഭിക്കും; സ്ഥിരീകരിച്ചാൽ മാത്രമേ Support Group-ലേക്ക് അയയ്ക്കൂ.\\n"
+        "/cancelcomplaint ഉപയോഗിച്ച് നിർത്താം.\\n\\n" + questions[0][1]
     )
+    await callback.answer("Application mode selected.")
 
 
 @router.message(Command("cancelcomplaint"))
@@ -257,11 +307,13 @@ async def preview_complaint(message: Message) -> None:
         return
     case_id = int(draft[0])
     answers = await _answers(case_id)
-    missing = next(((key, prompt) for key, prompt in QUESTIONS if key not in answers), None)
+    case = await _case(case_id)
+    questions = _questions(bool(case[5]))
+    missing = next(((key, prompt) for key, prompt in questions if key not in answers), None)
     if missing:
         await message.answer("⚠️ എല്ലാ ചോദ്യങ്ങൾക്കും മറുപടി നൽകണം.\n" + missing[1])
         return
-    pdf_bytes = _make_pdf(case_id, answers)
+    pdf_bytes = _make_pdf(case_id, answers, bool(case[5]))
     sent = await message.answer_document(
         BufferedInputFile(pdf_bytes, filename=f"GARUDA_Application_{case_id}.pdf"),
         caption=(
@@ -291,8 +343,10 @@ async def collect_answer(message: Message) -> None:
     if not draft:
         return
     case_id = int(draft[0])
+    case = await _case(case_id)
+    questions = _questions(bool(case[5]))
     answers = await _answers(case_id)
-    next_item = next(((key, prompt) for key, prompt in QUESTIONS if key not in answers), None)
+    next_item = next(((key, prompt) for key, prompt in questions if key not in answers), None)
     if not next_item:
         await message.answer("എല്ലാ ചോദ്യങ്ങൾക്കും മറുപടി ലഭിച്ചു. തെളിവുകൾ ചേർക്കാം; ശേഷം /previewcomplaint ഉപയോഗിക്കുക.")
         return
@@ -333,8 +387,10 @@ async def collect_evidence(message: Message) -> None:
     draft = await _draft(message.from_user.id)
     if not draft:
         return
+    case = await _case(int(draft[0]))
+    questions = _questions(bool(case[5]))
     answers = await _answers(int(draft[0]))
-    if len(answers) != len(QUESTIONS):
+    if len(answers) != len(questions):
         await message.reply("⚠️ ആദ്യം ബോട്ടിന്റെ എല്ലാ ചോദ്യങ്ങൾക്കും മറുപടി നൽകുക.")
         return
     async with aiosqlite.connect(database_path) as db:
@@ -359,7 +415,9 @@ async def _submit_case(bot, case_id: int, applicant_id: int, applicant_name: str
     if not case or case[1] != applicant_id or case[4] != "draft":
         return False, "ഈ അപേക്ഷ submit ചെയ്യാൻ കഴിയില്ല. Status പരിശോധിക്കുക."
     answers = await _answers(case_id)
-    if len(answers) != len(QUESTIONS):
+    is_anonymous = bool(case[5])
+    questions = _questions(is_anonymous)
+    if len(answers) != len(questions):
         return False, "അപേക്ഷയിലെ എല്ലാ ചോദ്യങ്ങൾക്കും മറുപടി നൽകിയിട്ടില്ല."
     attachments = await _attachments(case_id)
     if not any(item[2] == "pdf" for item in attachments):
@@ -375,9 +433,8 @@ async def _submit_case(bot, case_id: int, applicant_id: int, applicant_name: str
         sent = await bot.send_message(
             support_chat_id,
             f"📨 <b>NEW APPLICATION / COMPLAINT #{case_id}</b>\n"
-            f"Applicant: {html.escape(applicant_name)}\n"
-            f"Telegram ID: <code>{applicant_id}</code>\n"
-            f"Subject: {html.escape(case[3])}\n"
+            + ("🛡️ <b>Anonymous report</b> — applicant identity withheld\\n" if is_anonymous else f"Applicant: {html.escape(applicant_name)}\\nTelegram ID: <code>{applicant_id}</code>\\n")
+            + f"Subject: {html.escape(case[3])}\n"
             f"Evidence: {sum(1 for item in attachments if item[2] == 'evidence')} screenshot(s)\n"
             "Applicant reviewed and confirmed the generated PDF. Review the attached documents and choose an action below.",
             reply_markup=_authority_keyboard(case_id),
