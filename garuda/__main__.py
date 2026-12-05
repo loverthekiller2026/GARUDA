@@ -23,6 +23,8 @@ from .plugins.music import service as music_runtime
 from .plugins.music.service import MusicService
 from .plugins.vc_management import router as vc_management_router, VCGuardService
 from .plugins.vc_management import handlers as vc_management_handlers
+from .plugins.group_security import router as group_security_router
+from .plugins.group_security import handlers as group_security_handlers
 from .plugins.spam_words import router as spam_words_router
 from .plugins.spam_words import handlers as spam_words_handlers
 from .plugins.welcome_goodbye import router as welcome_goodbye_router
@@ -78,6 +80,7 @@ async def main() -> None:
     dispatcher.include_router(remote_music_router)
     dispatcher.include_router(music_router)
     dispatcher.include_router(vc_management_router)
+    dispatcher.include_router(group_security_router)
     dispatcher.include_router(spam_words_router)
     dispatcher.include_router(welcome_goodbye_router)
     dispatcher.include_router(smart_poll_router)
@@ -97,6 +100,7 @@ async def main() -> None:
     remote_music_handlers.database_path = settings.database_path
     vc_guard_service = VCGuardService(bot, settings.database_path, music_runtime.music_service)
     vc_management_handlers.vc_guard_service = vc_guard_service
+    group_security_handlers.database_path = settings.database_path
     spam_words_handlers.database_path = settings.database_path
     welcome_goodbye_handlers.database_path = settings.database_path
     smart_poll_handlers.database_path = settings.database_path
@@ -129,12 +133,14 @@ async def main() -> None:
         except Exception:
             logging.exception("Music/MTProto client startup failed; bot polling will continue.")
         await vc_guard_service.start()
+        group_security_handlers.start_security_worker(bot)
         await inactive_service.start()
         await sm_feed_service.start()
         await notify_startup(bot, settings, len(dispatcher.sub_routers))
 
     async def on_shutdown() -> None:
         await sm_feed_service.stop()
+        await group_security_handlers.stop_security_worker()
         await inactive_service.stop()
         await vc_guard_service.stop()
         await music_runtime.music_service.stop()
