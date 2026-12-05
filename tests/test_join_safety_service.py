@@ -21,3 +21,4 @@ def test_blank_and_obvious_machine_names_are_flagged():
 def test_explicit_terms_only():
     assert not contains_adult_text("Sussex")
     assert not contains_adult_text("Sexton")
+    assert contains_adult_text("മുതിർന്നവർക്കുള്ള ഉള്ളടക്കം")
