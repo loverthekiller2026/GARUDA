@@ -14,6 +14,7 @@ from .handlers.callbacks import router as callbacks_router
 from .handlers.help import router as help_router
 from .handlers.ping import router as ping_router
 from .handlers.railway_control import router as railway_control_router
+from .handlers.railway_trial import router as railway_trial_router
 from .plugins.registry import register_plugins
 from .plugins.management.handlers import router as management_router
 from .plugins.music import router as music_router
@@ -76,6 +77,7 @@ async def main() -> None:
     dispatcher.include_router(help_router)
     dispatcher.include_router(ping_router)
     dispatcher.include_router(railway_control_router)
+    dispatcher.include_router(railway_trial_router)
     dispatcher.include_router(management_router)
     dispatcher.include_router(remote_music_router)
     dispatcher.include_router(music_router)
