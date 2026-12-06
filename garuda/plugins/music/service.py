@@ -167,7 +167,8 @@ class MusicService:
         except ValueError:
             video_id = None
         if video_id:
-            return await asyncio.to_thread(self._extract_video_info_sync, value, video_id)
+            source_url = value if "://" in value else f"https://www.youtube.com/watch?v={video_id}"
+            return await asyncio.to_thread(self._extract_video_info_sync, source_url, video_id)
 
         result = await VideosSearch(value, limit=1).next()
         rows = result.get("result") or []
@@ -942,6 +943,9 @@ class MusicService:
                     await self.calls.resume(chat_id)
                 except Exception:
                     log.exception("Could not resume playback after media-mode switch failed in %s", chat_id)
+                self._paused_at.pop(chat_id, None)
+                self._position_offset[chat_id] = position
+                self._play_started_at[chat_id] = time.monotonic()
             raise
 
         song["video"] = target_video
