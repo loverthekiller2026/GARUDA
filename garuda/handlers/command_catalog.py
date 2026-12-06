@@ -25,7 +25,7 @@ COMMAND_CATALOG: tuple[tuple[str, str, str, str], ...] = (
     ("games", "🎮 Games", "/games · /chess · /ludo · /uno · /cards", "Start interactive multiplayer games. Blackjack is available through /cards."),
     ("smfeed", "📡 SM Feed", "/smfeed", "Manage connected social-media feed publishing."),
     ("sudo", "⭐ SUDO Management", "/addsudo USER_ID · /delsudo USER_ID\n/sudolist · /sudoinfo USER_ID", "Only hardcoded Power Users can add, remove, list or inspect dynamic SUDO users."),
-    ("general", "⚙️ General & Owner", "/start · /help · /commands · /about · /ping\n/restart · /redeploy (bot owner only)", "Basic bot commands. Railway restart and redeploy are available only to the configured bot owner."),
+    ("general", "⚙️ General & Owner", "/start · /help · /commands · /about · /ping\n/railway · /restart · /redeploy (bot owner only)", "Basic bot commands. Railway trial status, restart and redeploy are available only to the configured bot owner."),
 )
 
 
