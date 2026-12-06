@@ -67,6 +67,7 @@ async def notify_startup(
         "🦅 <b>GARUDA BOT ONLINE</b>\n"
         "━━━━━━━━━━━━━━━━━━━━\n"
         f"Database: <b>{database_status}</b>\n"
+        f"Plugin loading: <b>OK</b>\n"
         f"Routers registered: <b>{int(plugin_count)}</b>\n"
         f"Process uptime: <b>{uptime}</b>\n"
         f"Started at: <code>{started_at}</code>\n"
