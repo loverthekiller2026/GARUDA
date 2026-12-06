@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import asyncio
+import logging
+
 import aiosqlite
 from aiogram import F, Router
 from aiogram.enums import ChatMemberStatus
@@ -11,6 +14,8 @@ from .service import render_template
 
 router = Router(name="welcome_goodbye")
 database_path: str | None = None
+log = logging.getLogger(__name__)
+WELCOME_GOODBYE_DELETE_AFTER = 5
 
 
 async def _admin(message: Message) -> bool:
@@ -153,8 +158,43 @@ async def member_update(update: ChatMemberUpdated) -> None:
         chat_title=update.chat.title or "this group",
     )
     try:
-        await update.bot.send_message(update.chat.id, text, disable_web_page_preview=True)
+        sent = await update.bot.send_message(update.chat.id, text, disable_web_page_preview=True)
+        asyncio.create_task(_delete_after_delay(sent, WELCOME_GOODBYE_DELETE_AFTER))
     except Exception:
         # Bad custom HTML or missing send permission should not break update polling.
         return UNHANDLED
     return UNHANDLED
+
+
+async def _delete_after_delay(message: Message, delay: int = WELCOME_GOODBYE_DELETE_AFTER) -> None:
+    """Delete temporary welcome/goodbye notes after the configured delay."""
+    await asyncio.sleep(delay)
+    try:
+        await message.delete()
+    except Exception as exc:
+        log.debug("Could not auto-delete welcome/goodbye message %s: %s", message.message_id, exc)
+
+
+@router.message(
+    F.new_chat_members
+    | F.left_chat_member
+    | F.new_chat_title
+    | F.new_chat_photo
+    | F.delete_chat_photo
+    | F.pinned_message
+    | F.video_chat_started
+    | F.video_chat_ended
+    | F.video_chat_scheduled
+    | F.video_chat_participants_invited
+    | F.forum_topic_created
+    | F.forum_topic_closed
+    | F.forum_topic_reopened
+)
+async def delete_telegram_service_message(message: Message) -> None:
+    """Remove Telegram-generated service messages from groups."""
+    if message.chat.type not in {"group", "supergroup"}:
+        return
+    try:
+        await message.delete()
+    except Exception as exc:
+        log.debug("Could not delete Telegram service message %s in %s: %s", message.message_id, message.chat.id, exc)
