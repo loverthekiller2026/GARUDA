@@ -6,6 +6,7 @@ import logging
 import os
 import random
 import re
+import shlex
 import time
 import tempfile
 from urllib.parse import parse_qs, urlparse
@@ -338,19 +339,118 @@ class MusicService:
         ) from None
 
     async def resolve(self, song: dict) -> str:
-        # Telegram audio messages are already local media; do not send them
-        # through the YouTube/Shruthi resolver.
+        """Resolve a downloadable file for explicit download workflows only."""
         local_path = song.get("local_path")
         if local_path:
             path = Path(local_path)
             if not path.is_file() or not path.stat().st_size:
                 raise RuntimeError("Telegram audio file is no longer available.")
             return str(path)
-
-        # /vplay needs an MP4 for the VC video stream; /gplay needs the same
-        # MP4 for the group message while sending audio-only to the VC.
         media_kind = "video" if song.get("video") or song.get("group_video") else "audio"
         return await self._download(song["url"], media_kind)
+
+    def _resolve_youtube_stream_sync(self, url: str, video_mode: bool) -> dict:
+        """Extract a temporary direct media URL; never download the media bytes."""
+        from yt_dlp import YoutubeDL
+
+        options = {
+            "format": (
+                "best[acodec!=none][vcodec!=none]/best"
+                if video_mode else "bestaudio/best[acodec!=none]"
+            ),
+            "quiet": True,
+            "no_warnings": True,
+            "noplaylist": True,
+            "skip_download": True,
+            "socket_timeout": 15,
+            "retries": 1,
+            "js_runtimes": {"deno": {}},
+        }
+        cookie_text = getattr(self.settings, "youtube_cookies", None)
+        cookie_path: str | None = None
+        try:
+            if cookie_text and cookie_text.strip():
+                self.download_dir.mkdir(parents=True, exist_ok=True)
+                with tempfile.NamedTemporaryFile(
+                    mode="w", encoding="utf-8", newline="",
+                    prefix=".yt-stream-cookies-", suffix=".txt",
+                    dir=self.download_dir, delete=False,
+                ) as cookie_file:
+                    cookie_file.write(cookie_text.strip() + "\n")
+                    cookie_path = cookie_file.name
+                os.chmod(cookie_path, 0o600)
+                options["cookiefile"] = cookie_path
+
+            with YoutubeDL(options) as downloader:
+                info = downloader.extract_info(url, download=False)
+        finally:
+            if cookie_path:
+                try:
+                    os.unlink(cookie_path)
+                except FileNotFoundError:
+                    pass
+
+        if not info:
+            raise RuntimeError("YouTube-ൽ playable stream കണ്ടെത്താനായില്ല.")
+        selected = info
+        media_url = info.get("url")
+        if not media_url:
+            formats = [
+                item for item in (info.get("formats") or [])
+                if item.get("url") and item.get("acodec") not in (None, "none")
+            ]
+            if video_mode:
+                formats = [item for item in formats if item.get("vcodec") not in (None, "none")]
+            if not formats:
+                raise RuntimeError(
+                    "ഈ YouTube വീഡിയോയ്ക്ക് ആവശ്യമായ direct "
+                    + ("audio/video" if video_mode else "audio")
+                    + " stream ലഭ്യമല്ല."
+                )
+            selected = max(
+                formats,
+                key=lambda item: (
+                    item.get("height") or 0 if video_mode else item.get("abr") or 0,
+                    item.get("tbr") or 0,
+                ),
+            )
+            media_url = selected["url"]
+
+        headers = selected.get("http_headers") or info.get("http_headers") or {}
+        # FFmpeg's -headers option needs CRLF-terminated HTTP header lines.
+        safe_headers = {
+            str(key): str(value).replace("\r", "").replace("\n", "")
+            for key, value in headers.items()
+            if str(key).lower() not in {"host", "content-length"}
+        }
+        return {
+            "url": media_url,
+            "headers": safe_headers,
+            "title": info.get("title") or "YouTube stream",
+            "video_mode": video_mode,
+        }
+
+    async def resolve_stream(self, song: dict) -> dict:
+        """Resolve direct YouTube stream URLs for VC playback without downloading."""
+        if song.get("local_path"):
+            path = Path(song["local_path"])
+            if not path.is_file() or not path.stat().st_size:
+                raise RuntimeError("Telegram audio file is no longer available.")
+            return {"url": str(path), "headers": {}, "local": True}
+        if song.get("group_video"):
+            # /gplay must still upload a native Telegram video into the group.
+            path = await self.resolve(song)
+            return {"url": path, "headers": {}, "local": True}
+        try:
+            return await asyncio.to_thread(
+                self._resolve_youtube_stream_sync, song["url"], bool(song.get("video"))
+            )
+        except Exception as exc:
+            raise RuntimeError(
+                "YouTube direct streaming resolve failed. "
+                "Check YOUTUBE_COOKIES / YouTube availability and try again. "
+                f"{type(exc).__name__}: {str(exc)[:260]}"
+            ) from None
 
     async def enqueue(self, chat_id: int, song: dict) -> int:
         self._cancel_empty_queue(chat_id)
@@ -371,23 +471,6 @@ class MusicService:
         if chat_id not in self.playing:
             await self.play_next(chat_id)
         await self._update_player(chat_id)
-        # Warm the next queued item while the current song is playing.
-        if len(queue) > 1:
-            upcoming = queue[1]
-            # Local Telegram audio is ready immediately and has no YouTube key.
-            if upcoming.get("url"):
-                kind = "video" if upcoming.get("video") or upcoming.get("group_video") else "audio"
-                key = f"{kind}:{self.video_id(upcoming['url'])}"
-                task = self._prefetch_tasks.get(key)
-                if task is None or task.done():
-                    async def _warm() -> None:
-                        try:
-                            await self.resolve(upcoming)
-                        except Exception as exc:
-                            log.warning("Music prefetch failed for %s: %s", key, exc)
-                        finally:
-                            self._prefetch_tasks.pop(key, None)
-                    self._prefetch_tasks[key] = asyncio.create_task(_warm())
         return len(queue)
 
     async def _ensure_voice_chat(self, chat_id: int) -> None:
@@ -553,19 +636,26 @@ class MusicService:
 
     @staticmethod
     def _build_stream(media_path: str, song: dict) -> MediaStream:
-        """Build audio/video VC stream, optionally seeking into the same track."""
+        """Build a direct-URL audio/video stream, with request headers and seek."""
+        headers = song.get("_stream_headers") or {}
+        header_blob = "".join(f"{key}: {value}\r\n" for key, value in headers.items())
+        parameters: list[str] = []
+        if header_blob:
+            parameters.extend(["-headers", shlex.quote(header_blob)])
         seek = max(0.0, float(song.get("_seek_seconds") or 0.0))
-        ffmpeg_parameters = f"-ss {seek:.3f}" if seek > 0.05 else None
-        extra = {"ffmpeg_parameters": ffmpeg_parameters} if ffmpeg_parameters else {}
+        if seek > 0.05:
+            parameters.extend(["-ss", f"{seek:.3f}"])
+        extra = {"ffmpeg_parameters": " ".join(parameters)} if parameters else {}
+        source = song.get("_stream_url") or media_path
         if song.get("video"):
             return MediaStream(
-                media_path,
+                source,
                 audio_parameters=AudioQuality.HIGH,
                 video_parameters=VideoQuality.HD_720p,
                 **extra,
             )
         return MediaStream(
-            media_path,
+            source,
             audio_parameters=AudioQuality.HIGH,
             video_flags=MediaStream.Flags.IGNORE,
             **extra,
@@ -647,10 +737,13 @@ class MusicService:
             generation = self.generations.get(chat_id, 0)
             self.playing.add(chat_id)
             try:
-                media_path = await self.resolve(song)
+                resolved = await self.resolve_stream(song)
                 if self.generations.get(chat_id, 0) != generation or not queue or queue[0] is not song:
                     self.playing.discard(chat_id)
                     return
+                media_path = resolved["url"]
+                song["_stream_url"] = resolved["url"]
+                song["_stream_headers"] = resolved.get("headers") or {}
                 if song.get("group_video") and not song.get("_group_video_sent"):
                     await self._send_group_video(chat_id, media_path, song)
                     song["_group_video_sent"] = True
@@ -670,8 +763,10 @@ class MusicService:
                 self._paused_at.pop(chat_id, None)
                 self._start_player_refresh(chat_id)
                 await self._update_player(chat_id)
-                log.info("Now playing in %s: %s", chat_id, song.get("title"))
-                self._schedule_alternate_media_prefetch(song)
+                log.info(
+                    "Now playing in %s via direct %s stream: %s",
+                    chat_id, "video" if song.get("video") else "audio", song.get("title")
+                )
             except Exception:
                 if queue and queue[0] is song:
                     queue.pop(0)
@@ -796,7 +891,10 @@ class MusicService:
             await self.calls.pause(chat_id)
             self._paused_at[chat_id] = time.monotonic()
         try:
-            media_path = await self.resolve(song)
+            resolved = await self.resolve_stream(song)
+            media_path = resolved["url"]
+            song["_stream_url"] = resolved["url"]
+            song["_stream_headers"] = resolved.get("headers") or {}
             self._ignore_stream_end_until[chat_id] = time.monotonic() + 3.0
             await self.calls.play(chat_id, self._build_stream(media_path, song))
         except Exception:
@@ -957,15 +1055,12 @@ class MusicService:
         switched_song["video"] = target_video
         switched_song["_seek_seconds"] = position
         try:
-            # The opposite rendition is normally downloaded in the background
-            # while this track plays. Join that task instead of starting a
-            # duplicate extraction when the user presses the switch button.
-            target_kind = "video" if target_video else "audio"
-            target_key = f"{target_kind}:{self.video_id(song['url'])}"
-            pending = self._prefetch_tasks.get(target_key)
-            if pending and not pending.done():
-                await pending
-            media_path = await self.resolve(switched_song)
+            # Refresh the expiring direct URL for the selected rendition; no
+            # media file is downloaded during an Audio ↔ Video switch.
+            resolved = await self.resolve_stream(switched_song)
+            media_path = resolved["url"]
+            switched_song["_stream_url"] = resolved["url"]
+            switched_song["_stream_headers"] = resolved.get("headers") or {}
             self._ignore_stream_end_until[chat_id] = time.monotonic() + 3.0
             await self.calls.play(chat_id, self._build_stream(media_path, switched_song))
             if was_paused:
@@ -982,6 +1077,8 @@ class MusicService:
             raise
 
         song["video"] = target_video
+        song["_stream_url"] = switched_song.get("_stream_url")
+        song["_stream_headers"] = switched_song.get("_stream_headers") or {}
         song["file_path"] = media_path
         self._position_offset[chat_id] = position
         self._play_started_at[chat_id] = time.monotonic()
