@@ -436,3 +436,9 @@ Commands:
 - Support group admin: `/caseaction CASE_ID action details`
 
 **Privacy:** anonymous reports hide the applicant's name and Telegram ID from the support-group case card and omit personal identity questions from the PDF. The bot still retains the Telegram ID internally to deliver the PDF and status updates, so this is anonymity from support-group reviewers, not from the bot/operator or Telegram. Evidence may reveal identity; applicants should redact faces, usernames, phone numbers, and other identifying details. Applicant answers, generated PDFs, and evidence are sent only to the configured support group, not publicly to the Support Channel. The bot must be able to send messages and copy messages into the support group. The support channel link is shown in the applicant's confirmation when `SUPPORT_CHANNEL_URL` is configured.
+
+## Bot Lifecycle Monitor
+
+Set `SUPPORT_GROUP_ID` to the numeric ID of the private Telegram support group. After GARUDA completes startup, it posts a best-effort **BOT ONLINE** report with the SQLite connectivity check, plugin-loading status, registered router count, process uptime, UTC start time, and Railway build/deployment identifier when available.
+
+An owner-triggered `/restart` posts a **RESTARTING** notice before calling Railway. A Railway dashboard/manual redeploy does not have a guaranteed pre-shutdown notice; GARUDA reports online again after the new process starts. Lifecycle alerts are informational and do not replace Railway health checks or runtime logs.
