@@ -5,6 +5,7 @@ import logging
 import os
 import aiosqlite
 from urllib.parse import urlparse
+from pathlib import Path
 
 from aiogram import F, Router
 from aiogram.enums import ChatMemberStatus
@@ -87,6 +88,68 @@ async def play_command(message: Message) -> None:
         log.exception("Music play request failed")
         await _edit_status_or_reply(status, message, f"❌ Play request പരാജയപ്പെട്ടു: <code>{html.escape(str(exc)[:250])}</code>")
 
+
+
+@router.message(F.audio | (F.document & F.document.mime_type.startswith("audio/")))
+async def telegram_audio_autoplay(message: Message) -> None:
+    """Automatically queue audio files posted in the group."""
+    if message.chat.type not in {"group", "supergroup"}:
+        return
+    media = message.audio or message.document
+    if not media:
+        return
+    file_size = getattr(media, "file_size", None)
+    if file_size and file_size > 20 * 1024 * 1024:
+        await message.reply("⚠️ Telegram Bot API വഴി 20 MB-ൽ കൂടുതലുള്ള audio download ചെയ്യാൻ കഴിയില്ല.")
+        return
+
+    status = await message.reply("📥 Telegram audio സ്വീകരിക്കുന്നു…")
+    try:
+        service = _service()
+        service.bot = message.bot
+        service.download_dir.mkdir(parents=True, exist_ok=True)
+        telegram_file = await message.bot.get_file(media.file_id)
+        extension = Path(getattr(media, "file_name", "") or "").suffix.lower()
+        if extension not in {".mp3", ".m4a", ".aac", ".ogg", ".opus", ".wav", ".flac"}:
+            extension = ".audio"
+        destination = service.download_dir / f"telegram_{message.chat.id}_{message.message_id}{extension}"
+        await message.bot.download_file(telegram_file.file_path, destination=destination)
+
+        duration_seconds = int(getattr(message.audio, "duration", 0) or 0)
+        if duration_seconds:
+            duration = (
+                f"{duration_seconds // 3600}:{(duration_seconds % 3600) // 60:02d}:{duration_seconds % 60:02d}"
+                if duration_seconds >= 3600
+                else f"{duration_seconds // 60}:{duration_seconds % 60:02d}"
+            )
+        else:
+            duration = "Unknown"
+        title = (
+            getattr(message.audio, "title", None)
+            or getattr(media, "file_name", None)
+            or "Telegram Audio"
+        )
+        song = {
+            "title": title,
+            "duration": duration,
+            "local_path": str(destination),
+            "video": False,
+            "source": "telegram",
+            "requester_id": message.from_user.id if message.from_user else None,
+            "requester": message.from_user.full_name if message.from_user else "Group member",
+        }
+        await service.enqueue(message.chat.id, song)
+        if message.chat.id not in service.player_messages:
+            await service.attach_player_message(message.chat.id, status)
+        else:
+            await status.delete()
+            await service._update_player(message.chat.id)
+    except Exception as exc:
+        log.exception("Telegram audio auto-play failed")
+        await _edit_status_or_reply(
+            status, message,
+            f"❌ Telegram audio play ചെയ്യാനായില്ല: <code>{html.escape(str(exc)[:220])}</code>"
+        )
 
 
 @router.message(Command("stream"))

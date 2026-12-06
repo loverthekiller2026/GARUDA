@@ -125,8 +125,51 @@ class MusicService:
             raise ValueError("Invalid YouTube video ID or URL.")
         return video_id
 
+    def _extract_video_info_sync(self, url: str, video_id: str) -> dict:
+        """Read YouTube metadata without downloading the media."""
+        import yt_dlp
+
+        options = {
+            "quiet": True, "no_warnings": True, "noplaylist": True,
+            "skip_download": True, "socket_timeout": 15, "retries": 1,
+            "js_runtimes": {"deno": {}},
+        }
+        try:
+            with yt_dlp.YoutubeDL(options) as downloader:
+                info = downloader.extract_info(url, download=False) or {}
+        except Exception as exc:
+            # Metadata lookup must not prevent a valid URL from being queued.
+            log.warning("YouTube metadata lookup failed for %s: %s", video_id, exc)
+            info = {}
+
+        seconds = int(info.get("duration") or 0)
+        if seconds >= 3600:
+            duration = f"{seconds // 3600}:{(seconds % 3600) // 60:02d}:{seconds % 60:02d}"
+        elif seconds:
+            duration = f"{seconds // 60}:{seconds % 60:02d}"
+        else:
+            duration = "Unknown"
+        thumbnails = info.get("thumbnails") or []
+        thumbnail = (thumbnails[-1].get("url") if thumbnails else None) or info.get("thumbnail") or ""
+        return {
+            "url": url,
+            "title": info.get("title") or f"YouTube video {video_id}",
+            "duration": duration,
+            "thumbnail": thumbnail.split("?")[0] if thumbnail else "",
+            "video": False,
+            "source": "youtube",
+        }
+
     async def search(self, query: str) -> dict:
-        result = await VideosSearch(query, limit=1).next()
+        value = query.strip()
+        try:
+            video_id = self.video_id(value)
+        except ValueError:
+            video_id = None
+        if video_id:
+            return await asyncio.to_thread(self._extract_video_info_sync, value, video_id)
+
+        result = await VideosSearch(value, limit=1).next()
         rows = result.get("result") or []
         if not rows:
             raise ValueError("YouTube-ൽ പാട്ട് കണ്ടെത്താനായില്ല.")
@@ -137,6 +180,7 @@ class MusicService:
             "duration": item.get("duration") or "Unknown",
             "thumbnail": (item.get("thumbnails") or [{}])[0].get("url", "").split("?")[0],
             "video": False,
+            "source": "youtube",
         }
 
     def _download_with_ytdlp(self, url: str, kind: str, video_id: str) -> str:
@@ -221,18 +265,14 @@ class MusicService:
 
         failures: list[str] = []
         if self.api_key:
-            # Try the configured Shruthi host and its published alternatives first.
-            api_hosts = [
-                self.api_url,
-                "https://api.shrutibots.in",
-                "https://shrutibots.site",
-                "https://api01.shrutibots.site",
-            ]
+            # Keep the fast path bounded. A chain of dead API mirrors used to
+            # stall the first song for several minutes before yt-dlp could run.
+            api_hosts = [self.api_url, "https://api.shrutibots.in"]
             hosts = list(dict.fromkeys(host.rstrip("/") for host in api_hosts if host))
             temp_path = final_path.with_name(
                 f"{final_path.name}.{os.getpid()}.{id(asyncio.current_task())}.part"
             )
-            timeout = aiohttp.ClientTimeout(total=900, connect=20, sock_read=90)
+            timeout = aiohttp.ClientTimeout(total=75, connect=8, sock_read=25)
 
             for index, host in enumerate(hosts):
                 endpoint = f"{host}/download"
@@ -275,7 +315,7 @@ class MusicService:
                     temp_path.unlink(missing_ok=True)
 
                 if index < len(hosts) - 1:
-                    await asyncio.sleep(min(1.5 * (index + 1), 4.0))
+                    await asyncio.sleep(0.5)
         else:
             failures.append("SHRUTHI_API_KEY is not configured; skipping Shruthi API")
 
@@ -299,6 +339,15 @@ class MusicService:
         ) from None
 
     async def resolve(self, song: dict) -> str:
+        # Telegram audio messages are already local media; do not send them
+        # through the YouTube/Shruthi resolver.
+        local_path = song.get("local_path")
+        if local_path:
+            path = Path(local_path)
+            if not path.is_file() or not path.stat().st_size:
+                raise RuntimeError("Telegram audio file is no longer available.")
+            return str(path)
+
         # /vplay needs an MP4 for the VC video stream; /gplay needs the same
         # MP4 for the group message while sending audio-only to the VC.
         media_kind = "video" if song.get("video") or song.get("group_video") else "audio"
@@ -326,18 +375,20 @@ class MusicService:
         # Warm the next queued item while the current song is playing.
         if len(queue) > 1:
             upcoming = queue[1]
-            kind = "video" if upcoming.get("video") or upcoming.get("group_video") else "audio"
-            key = f"{kind}:{self.video_id(upcoming['url'])}"
-            task = self._prefetch_tasks.get(key)
-            if task is None or task.done():
-                async def _warm() -> None:
-                    try:
-                        await self.resolve(upcoming)
-                    except Exception as exc:
-                        log.warning("Music prefetch failed for %s: %s", key, exc)
-                    finally:
-                        self._prefetch_tasks.pop(key, None)
-                self._prefetch_tasks[key] = asyncio.create_task(_warm())
+            # Local Telegram audio is ready immediately and has no YouTube key.
+            if upcoming.get("url"):
+                kind = "video" if upcoming.get("video") or upcoming.get("group_video") else "audio"
+                key = f"{kind}:{self.video_id(upcoming['url'])}"
+                task = self._prefetch_tasks.get(key)
+                if task is None or task.done():
+                    async def _warm() -> None:
+                        try:
+                            await self.resolve(upcoming)
+                        except Exception as exc:
+                            log.warning("Music prefetch failed for %s: %s", key, exc)
+                        finally:
+                            self._prefetch_tasks.pop(key, None)
+                    self._prefetch_tasks[key] = asyncio.create_task(_warm())
         return len(queue)
 
     async def _ensure_voice_chat(self, chat_id: int) -> None:
@@ -503,17 +554,22 @@ class MusicService:
 
     @staticmethod
     def _build_stream(media_path: str, song: dict) -> MediaStream:
-        """Build the VC stream: only /vplay includes video; /gplay is audio-only."""
+        """Build audio/video VC stream, optionally seeking into the same track."""
+        seek = max(0.0, float(song.get("_seek_seconds") or 0.0))
+        ffmpeg_parameters = f"-ss {seek:.3f}" if seek > 0.05 else None
+        extra = {"ffmpeg_parameters": ffmpeg_parameters} if ffmpeg_parameters else {}
         if song.get("video"):
             return MediaStream(
                 media_path,
                 audio_parameters=AudioQuality.HIGH,
                 video_parameters=VideoQuality.HD_720p,
+                **extra,
             )
         return MediaStream(
             media_path,
             audio_parameters=AudioQuality.HIGH,
             video_flags=MediaStream.Flags.IGNORE,
+            **extra,
         )
 
     MAX_GROUP_VIDEO_BYTES = 49 * 1024 * 1024
@@ -846,41 +902,56 @@ class MusicService:
         await self._update_player(chat_id)
         log.info("Resumed radio in %s after queued songs finished: %s", chat_id, radio["name"])
 
+    def _current_position(self, chat_id: int) -> float:
+        """Return elapsed media time, including any previously preserved offset."""
+        position = self._position_offset.get(chat_id, 0.0)
+        started = self._play_started_at.get(chat_id)
+        if started is not None:
+            end = self._paused_at.get(chat_id, time.monotonic())
+            position += max(0.0, end - started)
+        duration = self._duration_seconds((self.current_songs.get(chat_id) or {}).get("duration", ""))
+        return min(position, float(duration)) if duration else position
+
     async def toggle_current_media_mode(self, chat_id: int) -> str:
-        """Toggle the current YouTube track between audio-only and VC video."""
+        """Switch YouTube audio/video mode while seeking to the current position."""
         song = self.current_songs.get(chat_id)
         if not song or not self.calls:
             raise RuntimeError("No current song is available to switch media mode.")
+        if song.get("local_path") or not song.get("url"):
+            raise RuntimeError("Telegram audio files support audio playback only.")
 
         target_video = not bool(song.get("video"))
         was_paused = chat_id in self._paused_at
+        position = self._current_position(chat_id)
         if not was_paused:
             await self.calls.pause(chat_id)
             self._paused_at[chat_id] = time.monotonic()
 
         switched_song = dict(song)
         switched_song["video"] = target_video
+        switched_song["_seek_seconds"] = position
         try:
-            # Resolve the matching audio/video asset, then replace the stream
-            # in the same voice chat without changing the queue entry.
             media_path = await self.resolve(switched_song)
             self._ignore_stream_end_until[chat_id] = time.monotonic() + 3.0
             await self.calls.play(chat_id, self._build_stream(media_path, switched_song))
+            if was_paused:
+                await self.calls.pause(chat_id)
         except Exception:
             if not was_paused:
                 try:
                     await self.calls.resume(chat_id)
                 except Exception:
                     log.exception("Could not resume playback after media-mode switch failed in %s", chat_id)
-                self._paused_at.pop(chat_id, None)
-                self._play_started_at[chat_id] = time.monotonic()
             raise
 
         song["video"] = target_video
         song["file_path"] = media_path
+        self._position_offset[chat_id] = position
         self._play_started_at[chat_id] = time.monotonic()
-        self._position_offset[chat_id] = 0.0
-        self._paused_at.pop(chat_id, None)
+        if was_paused:
+            self._paused_at[chat_id] = self._play_started_at[chat_id]
+        else:
+            self._paused_at.pop(chat_id, None)
         await self._update_player(chat_id)
         return "video" if target_video else "audio"
 
@@ -902,7 +973,7 @@ class MusicService:
             ])
         song = self.current_songs.get(chat_id)
         song_mode_is_video = bool(song and song.get("video"))
-        return InlineKeyboardMarkup(inline_keyboard=[
+        controls = [
             [
                 InlineKeyboardButton(text="▶️ Play", callback_data=f"music:play:{chat_id}"),
                 InlineKeyboardButton(text="⏸ Pause", callback_data=f"music:pause:{chat_id}"),
@@ -911,12 +982,14 @@ class MusicService:
             [
                 InlineKeyboardButton(text="⏭ Skip", callback_data=f"music:skip:{chat_id}"),
                 InlineKeyboardButton(text="⏹ Stop", callback_data=f"music:stop:{chat_id}"),
-                InlineKeyboardButton(
-                    text="🔊 Audio" if song_mode_is_video else "🎬 Video",
-                    callback_data=f"music:video:{chat_id}",
-                ),
             ],
-        ])
+        ]
+        if not (song and song.get("local_path")):
+            controls[1].append(InlineKeyboardButton(
+                text="🔊 Audio" if song_mode_is_video else "🎬 Video",
+                callback_data=f"music:video:{chat_id}",
+            ))
+        return InlineKeyboardMarkup(inline_keyboard=controls)
 
     @staticmethod
     def _duration_seconds(value: str) -> int:
@@ -966,15 +1039,18 @@ class MusicService:
             return f"{value // 60:02d}:{value % 60:02d}"
         state = "⏸ PAUSED" if chat_id in self._paused_at else "▶️ PLAYING"
         mode = "🎬 VIDEO" if song.get("video") else "🎧 AUDIO"
+        source_label = "📨 TELEGRAM AUDIO" if song.get("local_path") else "🌐 YOUTUBE"
         lines = [
-            "🎵 <b>GARUDA MUSIC PLAYER</b>",
-            "━━━━━━━━━━━━━━━━━━━━",
-            f"{state} · {mode}",
-            f"<b>{html.escape(str(song.get('title', 'Unknown title')))}</b>",
-            f"🎤 {html.escape(str(song.get('requester', 'Group member')))}",
-            f"<code>{stamp(elapsed)} {bar} {stamp(duration) if duration else '--:--'}</code>",
+            "🌈 <b>🦅 GARUDA • MUSIC STUDIO</b>",
+            "╭━━━━━━━━━━━━━━━━━━━━╮",
+            f"┃ {state}  •  {mode}",
+            f"┃ {source_label}",
+            "╰━━━━━━━━━━━━━━━━━━━━╯",
+            f"🎶 <b>{html.escape(str(song.get('title', 'Unknown title')))}</b>",
+            f"🎙️ Requested by: {html.escape(str(song.get('requester', 'Group member')))}",
+            f"⏱ <code>{stamp(elapsed)} {bar} {stamp(duration) if duration else '--:--'}</code>",
             "",
-            "📋 <b>UP NEXT</b>",
+            "💿 <b>COMING UP NEXT</b>",
         ]
         if len(queue) > 1:
             lines.extend(
