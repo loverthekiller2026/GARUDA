@@ -23,3 +23,9 @@ def test_unknown_template_braces_are_left_untouched():
         chat_title="Group",
     )
     assert result == "Welcome Member {unknown}"
+
+
+def test_welcome_goodbye_delete_delay_is_five_seconds():
+    from garuda.plugins.welcome_goodbye.handlers import WELCOME_GOODBYE_DELETE_AFTER
+
+    assert WELCOME_GOODBYE_DELETE_AFTER == 5
