@@ -38,6 +38,7 @@ def test_startup_notice_reports_database_router_count_and_uptime(tmp_path):
         assert chat_id == -100123456789
         assert "GARUDA BOT ONLINE" in message
         assert "Database: <b>OK</b>" in message
+        assert "Plugin loading: <b>OK</b>" in message
         assert "Routers registered: <b>20</b>" in message
         assert "Process uptime:" in message
         assert "Started at:" in message
