@@ -957,6 +957,14 @@ class MusicService:
         switched_song["video"] = target_video
         switched_song["_seek_seconds"] = position
         try:
+            # The opposite rendition is normally downloaded in the background
+            # while this track plays. Join that task instead of starting a
+            # duplicate extraction when the user presses the switch button.
+            target_kind = "video" if target_video else "audio"
+            target_key = f"{target_kind}:{self.video_id(song['url'])}"
+            pending = self._prefetch_tasks.get(target_key)
+            if pending and not pending.done():
+                await pending
             media_path = await self.resolve(switched_song)
             self._ignore_stream_end_until[chat_id] = time.monotonic() + 3.0
             await self.calls.play(chat_id, self._build_stream(media_path, switched_song))
