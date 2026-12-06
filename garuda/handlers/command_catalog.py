@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from urllib.parse import urlsplit
+
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 
 from ..config import Settings
@@ -27,13 +29,29 @@ COMMAND_CATALOG: tuple[tuple[str, str, str, str], ...] = (
 )
 
 
+def _valid_button_url(value: str | None) -> str | None:
+    """Return a Telegram-compatible HTTP(S) URL; never treat a chat ID as a URL."""
+    if not value:
+        return None
+    candidate = value.strip()
+    try:
+        parsed = urlsplit(candidate)
+    except ValueError:
+        return None
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        return None
+    return candidate
+
+
 def build_support_buttons() -> list[InlineKeyboardButton]:
     settings = Settings()
     buttons = []
-    if settings.support_group_url:
-        buttons.append(InlineKeyboardButton(text="👥 Support Group", url=settings.support_group_url))
-    if settings.support_channel_url:
-        buttons.append(InlineKeyboardButton(text="📢 Support Channel", url=settings.support_channel_url))
+    group_url = _valid_button_url(settings.support_group_url)
+    channel_url = _valid_button_url(settings.support_channel_url)
+    if group_url:
+        buttons.append(InlineKeyboardButton(text="👥 Support Group", url=group_url))
+    if channel_url:
+        buttons.append(InlineKeyboardButton(text="📢 Support Channel", url=channel_url))
     return buttons
 
 
