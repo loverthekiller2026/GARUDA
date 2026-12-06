@@ -273,7 +273,7 @@ class MusicService:
             temp_path = final_path.with_name(
                 f"{final_path.name}.{os.getpid()}.{id(asyncio.current_task())}.part"
             )
-            timeout = aiohttp.ClientTimeout(total=75, connect=8, sock_read=25)
+            timeout = aiohttp.ClientTimeout(total=35, connect=5, sock_read=15)
 
             for index, host in enumerate(hosts):
                 endpoint = f"{host}/download"
@@ -315,8 +315,6 @@ class MusicService:
                 finally:
                     temp_path.unlink(missing_ok=True)
 
-                if index < len(hosts) - 1:
-                    await asyncio.sleep(0.5)
         else:
             failures.append("SHRUTHI_API_KEY is not configured; skipping Shruthi API")
 
@@ -673,6 +671,7 @@ class MusicService:
                 self._start_player_refresh(chat_id)
                 await self._update_player(chat_id)
                 log.info("Now playing in %s: %s", chat_id, song.get("title"))
+                self._schedule_alternate_media_prefetch(song)
             except Exception:
                 if queue and queue[0] is song:
                     queue.pop(0)
@@ -681,6 +680,32 @@ class MusicService:
                 # or schedule the empty-queue voice-chat exit after a failed track.
                 asyncio.create_task(self._retry_queue(chat_id))
                 raise
+
+
+    def _schedule_alternate_media_prefetch(self, song: dict) -> None:
+        """Warm the other YouTube media variant while the current track plays."""
+        if song.get("local_path") or not song.get("url"):
+            return
+        alternate_kind = "audio" if song.get("video") else "video"
+        try:
+            video_id = self.video_id(song["url"])
+        except ValueError:
+            return
+        key = f"{alternate_kind}:{video_id}"
+        existing = self._prefetch_tasks.get(key)
+        if existing and not existing.done():
+            return
+
+        async def _warm() -> None:
+            try:
+                await self._download(song["url"], alternate_kind)
+                log.info("Preloaded %s variant for fast media switching: %s", alternate_kind, video_id)
+            except Exception as exc:
+                log.debug("Alternate media prefetch failed for %s: %s", video_id, exc)
+            finally:
+                self._prefetch_tasks.pop(key, None)
+
+        self._prefetch_tasks[key] = asyncio.create_task(_warm())
 
     async def _retry_queue(self, chat_id: int) -> None:
         # play_next owns the per-chat lock; yield until the failed attempt releases it.
