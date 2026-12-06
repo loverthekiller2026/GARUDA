@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     railway_api_token: str | None = None
     railway_service_id: str | None = None
     railway_environment_id: str | None = None
+    railway_trial_end_date: str | None = None
     start_image_url: str | None = None
     ping_image_url: str | None = None
     help_image_url: str | None = None
