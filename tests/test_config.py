@@ -74,3 +74,9 @@ def test_support_group_id_is_loaded_as_integer(monkeypatch):
     monkeypatch.setenv("SUPPORT_GROUP_ID", "-1001234567890")
     settings = Settings(_env_file=None, bot_token="x" * 30)
     assert settings.support_group_id == -1001234567890
+
+
+def test_railway_trial_end_date_is_loaded(monkeypatch):
+    monkeypatch.setenv("RAILWAY_TRIAL_END_DATE", "2027-01-31")
+    settings = Settings(_env_file=None, bot_token="x" * 30)
+    assert settings.railway_trial_end_date == "2027-01-31"
